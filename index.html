@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="paper" data-font="serif" data-width="standard">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lectura — Academic Book Reader</title>
+
+  <!-- Google Fonts: Newsreader, Hind Siliguri, Noto Serif Bengali, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- KaTeX for LaTeX Math -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+
+  <!-- Marked.js (GFM Markdown), DOMPurify (Sanitization), Highlight.js (Code Highlighting) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js" crossorigin="anonymous"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    /* =========================================================================
+       1. ACADEMIC THEME TOKENS (Warm Sepia/Paper, Paper Light, Midnight Dark)
+       ========================================================================= */
+    :root,
+    [data-theme="paper"] {
+      --bg-canvas: #F1EDE4;
+      --bg-page: #FAF8F4;
+      --bg-sidebar: #F5F1E9;
+      --bg-elevated: #FFFFFF;
+      --bg-subtle: #EDE8DC;
+      --border-color: #E2DACB;
+      --border-strong: #CFC4B0;
+      --text-primary: #1F2328;
+      --text-secondary: #47505B;
+      --text-muted: #766F66;
+      --accent-primary: #254162;
+      --accent-secondary: #9A3B26;
+      --accent-soft: rgba(37, 65, 98, 0.09);
+      --code-bg: #F3EFE6;
+      --code-header: #EAE3D5;
+      --code-text: #1F2328;
+      --shadow-page: 0 12px 36px -6px rgba(31, 35, 40, 0.08), 0 2px 10px -2px rgba(31, 35, 40, 0.04);
+      --mark-bg: #FDE68A;
+      --mark-active-bg: #F59E0B;
+      --mark-text: #1F2328;
+      --callout-note-bg: #F1F5FA;
+      --callout-note-border: #2563EB;
+      --callout-tip-bg: #EFF8F3;
+      --callout-tip-border: #15803D;
+      --callout-important-bg: #F5F2FA;
+      --callout-important-border: #7C3AED;
+      --callout-warning-bg: #FDF7EB;
+      --callout-warning-border: #B45309;
+      --callout-caution-bg: #FDF2F2;
+      --callout-caution-border: #DC2626;
+    }
+
+    [data-theme="light"] {
+      --bg-canvas: #F3F4F6;
+      --bg-page: #FFFFFF;
+      --bg-sidebar: #F9FAFB;
+      --bg-elevated: #FFFFFF;
+      --bg-subtle: #F3F4F6;
+      --border-color: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --text-primary: #111827;
+      --text-secondary: #374151;
+      --text-muted: #6B7280;
+      --accent-primary: #1D4ED8;
+      --accent-secondary: #0F766E;
+      --accent-soft: rgba(29, 78, 216, 0.08);
+      --code-bg: #F8FAFC;
+      --code-header: #F1F5F9;
+      --code-text: #0F172A;
+      --shadow-page: 0 6px 28px -4px rgba(0, 0, 0, 0.06);
+      --mark-bg: #FEF08A;
+      --mark-active-bg: #F59E0B;
+      --mark-text: #111827;
+      --callout-note-bg: #EFF6FF;
+      --callout-note-border: #2563EB;
+      --callout-tip-bg: #ECFDF5;
+      --callout-tip-border: #059669;
+      --callout-important-bg: #F5F3FF;
+      --callout-important-border: #7C3AED;
+      --callout-warning-bg: #FFFBEB;
+      --callout-warning-border: #D97706;
+      --callout-caution-bg: #FEF2F2;
+      --callout-caution-border: #DC2626;
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0D1014;
+      --bg-page: #13161B;
+      --bg-sidebar: #101318;
+      --bg-elevated: #1A1F27;
+      --bg-subtle: #1D232D;
+      --border-color: #272E3A;
+      --border-strong: #394354;
+      --text-primary: #E5E7EB;
+      --text-secondary: #B4BCC8;
+      --text-muted: #848E9C;
+      --accent-primary: #79C0FF;
+      --accent-secondary: #F2A65A;
+      --accent-soft: rgba(121, 192, 255, 0.12);
+      --code-bg: #0D1117;
+      --code-header: #161B22;
+      --code-text: #E6EDF3;
+      --shadow-page: 0 14px 44px -8px rgba(0, 0, 0, 0.55);
+      --mark-bg: #854D0E;
+      --mark-active-bg: #D97706;
+      --mark-text: #FFFFFF;
+      --callout-note-bg: rgba(59, 130, 246, 0.12);
+      --callout-note-border: #60A5FA;
+      --callout-tip-bg: rgba(34, 197, 94, 0.12);
+      --callout-tip-border: #4ADE80;
+      --callout-important-bg: rgba(167, 139, 250, 0.12);
+      --callout-important-border: #A78BFA;
+      --callout-warning-bg: rgba(245, 158, 11, 0.12);
+      --callout-warning-border: #FBBF24;
+      --callout-caution-bg: rgba(248, 113, 113, 0.12);
+      --callout-caution-border: #F87171;
+    }
+
+    /* =========================================================================
+       2. TYPOGRAPHY & LAYOUT
+       ========================================================================= */
+    :root {
+      --reader-font-size: 17.5px;
+      --reader-line-height: 1.85;
+      --font-ui: 'Inter', 'Hind Siliguri', system-ui, -apple-system, sans-serif;
+      --font-serif-body: 'Newsreader', 'Noto Serif Bengali', Georgia, serif;
+      --font-sans-body: 'Inter', 'Hind Siliguri', system-ui, sans-serif;
+      --font-body: var(--font-serif-body);
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-font="serif"] { --font-body: var(--font-serif-body); }
+    [data-font="sans"]  { --font-body: var(--font-sans-body); }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      margin: 0;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    .book-content {
+      font-family: var(--font-body);
+      font-size: var(--reader-font-size);
+      line-height: var(--reader-line-height);
+      color: var(--text-primary);
+      overflow-wrap: break-word;
+    }
+
+    [data-width="standard"] #bookPage { max-width: 820px; }
+    [data-width="wide"] #bookPage { max-width: 1080px; }
+
+    [data-theme="paper"] .book-page {
+      background-image: radial-gradient(rgba(31, 35, 40, 0.018) 1px, transparent 0);
+      background-size: 22px 22px;
+    }
+
+    .book-page {
+      background-color: var(--bg-page);
+      box-shadow: var(--shadow-page);
+      border: 1px solid var(--border-color);
+      transition: max-width 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    /* =========================================================================
+       3. ACADEMIC PROSE, MARKDOWN, CODE & SEAMLESS KATEX STYLES
+       ========================================================================= */
+    .slide-section {
+      scroll-margin-top: 84px;
+      padding-bottom: 2.25rem;
+      margin-bottom: 2.25rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .slide-section:last-child {
+      border-bottom: none;
+      margin-bottom: 0;
+      padding-bottom: 0.5rem;
+    }
+
+    .book-content p { margin: 0 0 1rem 0; }
+    .book-content h1, .book-content h2, .book-content h3, .book-content h4, .book-content h5, .book-content h6 {
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--text-primary);
+      margin-top: 1.6rem;
+      margin-bottom: 0.7rem;
+    }
+    .book-content h1 { font-size: 1.65em; }
+    .book-content h2 { font-size: 1.4em; }
+    .book-content h3 { font-size: 1.2em; }
+    .book-content h4 { font-size: 1.08em; }
+
+    .book-content a {
+      color: var(--accent-primary);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .book-content ul, .book-content ol {
+      margin: 0.65rem 0 1.1rem 0;
+      padding-left: 1.6rem;
+    }
+    .book-content ul { list-style-type: disc; }
+    .book-content ol { list-style-type: decimal; }
+    .book-content li { margin-bottom: 0.45rem; }
+    .book-content li > ul, .book-content li > ol { margin-top: 0.35rem; margin-bottom: 0.35rem; }
+
+    /* Custom Bengali / Roman / Alpha ordered list items */
+    .book-content ul.custom-marker-list {
+      list-style: none;
+      padding-left: 0;
+    }
+    .book-content ul.custom-marker-list > li {
+      position: relative;
+      padding-left: 2rem;
+    }
+    .book-content ul.custom-marker-list > li > .custom-marker {
+      position: absolute;
+      left: 0;
+      top: 0;
+      font-weight: 700;
+      color: var(--accent-primary);
+      font-family: var(--font-ui);
+      font-size: 0.92em;
+    }
+
+    .book-content input[type="checkbox"] {
+      accent-color: var(--accent-primary);
+      margin-right: 0.45rem;
+      transform: scale(1.1);
+    }
+
+    .book-content blockquote {
+      border-left: 3.5px solid var(--accent-secondary);
+      background-color: var(--bg-subtle);
+      padding: 0.9rem 1.25rem;
+      margin: 1.2rem 0;
+      border-radius: 0 10px 10px 0;
+      color: var(--text-secondary);
+    }
+    .book-content blockquote p:last-child { margin-bottom: 0; }
+
+    /* Academic Callouts */
+    .callout-box {
+      border-radius: 10px;
+      padding: 0.95rem 1.25rem;
+      margin: 1.15rem 0;
+      border-left: 4px solid var(--callout-note-border);
+      background-color: var(--callout-note-bg);
+    }
+    .callout-box .callout-label {
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .callout-box p:last-child { margin-bottom: 0; }
+    .callout-note { background-color: var(--callout-note-bg); border-left-color: var(--callout-note-border); }
+    .callout-note .callout-label { color: var(--callout-note-border); }
+    .callout-tip { background-color: var(--callout-tip-bg); border-left-color: var(--callout-tip-border); }
+    .callout-tip .callout-label { color: var(--callout-tip-border); }
+    .callout-important { background-color: var(--callout-important-bg); border-left-color: var(--callout-important-border); }
+    .callout-important .callout-label { color: var(--callout-important-border); }
+    .callout-warning { background-color: var(--callout-warning-bg); border-left-color: var(--callout-warning-border); }
+    .callout-warning .callout-label { color: var(--callout-warning-border); }
+    .callout-caution { background-color: var(--callout-caution-bg); border-left-color: var(--callout-caution-border); }
+    .callout-caution .callout-label { color: var(--callout-caution-border); }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.25rem 0;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+    }
+    .book-content table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9em;
+    }
+    .book-content th, .book-content td {
+      padding: 0.65rem 0.95rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .book-content th {
+      background-color: var(--bg-subtle);
+      font-weight: 600;
+      text-align: left;
+    }
+    .book-content tr:last-child td { border-bottom: none; }
+
+    /* Inline Code & Highlighted Fenced Code Blocks */
+    .book-content code:not(pre code) {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      padding: 0.12em 0.4em;
+      border-radius: 5px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--accent-secondary);
+    }
+
+    .code-card {
+      margin: 1.25rem 0;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+      background-color: var(--code-bg);
+    }
+    .code-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.45rem 0.9rem;
+      background-color: var(--code-header);
+      border-bottom: 1px solid var(--border-color);
+      font-family: var(--font-ui);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .code-card pre {
+      margin: 0;
+      padding: 0.95rem 1.1rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      line-height: 1.6;
+      color: var(--code-text);
+    }
+
+    /* Adaptive Highlight.js Syntax Colors */
+    .hljs-keyword, .hljs-selector-tag, .hljs-built_in { color: #9A3B26; font-weight: 600; }
+    .hljs-string, .hljs-attr, .hljs-template-tag { color: #15803D; }
+    .hljs-number, .hljs-literal, .hljs-symbol { color: #1D4ED8; }
+    .hljs-comment, .hljs-quote { color: #78716C; font-style: italic; }
+    .hljs-title, .hljs-function, .hljs-section { color: #6D28D9; font-weight: 600; }
+    [data-theme="dark"] .hljs-keyword, [data-theme="dark"] .hljs-selector-tag, [data-theme="dark"] .hljs-built_in { color: #FF7B72; }
+    [data-theme="dark"] .hljs-string, [data-theme="dark"] .hljs-attr { color: #A5D6FF; }
+    [data-theme="dark"] .hljs-number, [data-theme="dark"] .hljs-literal { color: #79C0FF; }
+    [data-theme="dark"] .hljs-comment { color: #8B949E; }
+    [data-theme="dark"] .hljs-title, [data-theme="dark"] .hljs-function { color: #D2A8FF; }
+
+    /* Seamless Textbook KaTeX Typography (NO boxed pills) */
+    .katex {
+      font-size: 1.07em;
+      line-height: 1.2;
+      color: var(--text-primary);
+    }
+    .katex .mtext,
+    .katex .text {
+      font-family: var(--font-body) !important;
+      font-size: 0.92em;
+    }
+    .math-display,
+    .katex-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      margin: 1.1rem 0;
+      padding: 0.45rem 0.25rem;
+      text-align: center;
+    }
+
+    .book-content mark, mark.hl-user {
+      background-color: var(--mark-bg);
+      color: var(--mark-text);
+      padding: 0.05em 0.25em;
+      border-radius: 4px;
+    }
+    mark.search-hit {
+      background-color: var(--mark-bg);
+      color: var(--mark-text);
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    mark.search-hit.active-hit {
+      background-color: var(--mark-active-bg);
+      color: #FFFFFF;
+      outline: 2px solid var(--mark-active-bg);
+    }
+
+    .book-content kbd {
+      font-family: var(--font-mono);
+      font-size: 0.8em;
+      padding: 0.12em 0.45em;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-subtle);
+      box-shadow: 0 1px 0 var(--border-strong);
+    }
+
+    .book-content details {
+      margin: 1rem 0;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+    }
+    .book-content summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .footnotes-block {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border-color);
+      font-size: 0.86em;
+      color: var(--text-secondary);
+    }
+
+    @media print {
+      body { background: #FFFFFF !important; color: #000000 !important; }
+      #topToolbar, #leftSidebar, #revisionDrawer, #focusNavBar, #dropOverlay, #pasteModal, #toastContainer, .no-print {
+        display: none !important;
+      }
+      #mainWrapper { margin: 0 !important; padding: 0 !important; }
+      .book-page {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        background: #FFFFFF !important;
+      }
+      .slide-section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Reading Progress Bar -->
+  <div class="fixed top-0 left-0 right-0 h-[3px] z-50 bg-transparent no-print">
+    <div id="readingProgressBar" class="h-full transition-all duration-150" style="width: 0%; background: var(--accent-primary);"></div>
+  </div>
+
+  <!-- =========================================================================
+       TOP ACADEMIC TOOLBAR
+       ========================================================================= -->
+  <header id="topToolbar" class="sticky top-0 z-40 h-14 flex items-center justify-between px-3 sm:px-5 border-b backdrop-blur-md transition-colors no-print"
+          style="background-color: color-mix(in srgb, var(--bg-page) 92%, transparent); border-color: var(--border-color);">
+
+    <!-- Left: Sidebar Toggle & Brand / Active Document -->
+    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+      <button id="sidebarToggleBtn" type="button" title="Toggle Contents &amp; Library"
+              class="p-2 rounded-lg transition-colors flex-shrink-0"
+              style="color: var(--text-primary); background-color: var(--bg-subtle);">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+      </button>
+
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-md font-serif font-bold text-sm flex-shrink-0"
+              style="background-color: var(--accent-primary); color: #FFFFFF;">L</span>
+        <div class="min-w-0">
+          <h1 id="toolbarDocTitle" class="text-sm font-semibold truncate" style="color: var(--text-primary);">Lectura</h1>
+          <div id="toolbarSubMeta" class="flex items-center gap-1.5 text-[11px]" style="color: var(--text-muted);">
+            <span>Academic Book Reader</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+      <input type="file" id="fileInput" accept=".txt,.md,.markdown,.tex,text/plain" multiple class="hidden" />
+
+      <!-- Upload -->
+      <button id="uploadBtn" type="button" title="Upload .txt, .md, or .tex file(s)"
+              class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium text-white transition-opacity hover:opacity-90"
+              style="background-color: var(--accent-primary);">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        <span class="hidden sm:inline">Upload</span>
+      </button>
+
+      <!-- Paste -->
+      <button id="pasteNoteBtn" type="button" title="Paste Raw Text / Markdown / LaTeX"
+              class="p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1"
+              style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span class="hidden lg:inline">Paste</span>
+      </button>
+
+      <!-- Smart Math Toggle -->
+      <button id="smartMathBtn" type="button" title="Toggle Smart Plain-Text Math/Physics Formatting (Explicit LaTeX always renders)"
+              class="p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1"
+              style="background-color: var(--accent-soft); border-color: var(--accent-primary); color: var(--accent-primary);">
+        <span class="font-serif italic font-bold text-sm leading-none">fx</span>
+        <span class="hidden xl:inline">Smart Math</span>
+      </button>
+
+      <!-- Quick Revision Drawer -->
+      <button id="revisionBtn" type="button" title="Quick Revision: Formulas, Takeaways &amp; Bookmarks"
+              class="p-2 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5"
+              style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+        </svg>
+        <span class="hidden xl:inline">Revision</span>
+      </button>
+
+      <!-- Appearance Popover -->
+      <div class="relative">
+        <button id="appearanceBtn" type="button" title="Theme, Typography, Line Height &amp; Reading Mode"
+                class="p-2 rounded-lg text-xs font-semibold border transition-colors"
+                style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">
+          Aa
+        </button>
+
+        <div id="appearancePopover" class="hidden absolute right-0 mt-2 w-72 rounded-xl p-4 shadow-2xl border z-50"
+             style="background-color: var(--bg-elevated); border-color: var(--border-color);">
+          <div class="text-[11px] font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Theme</div>
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            <button type="button" data-set-theme="paper" class="px-2 py-2 rounded-lg text-xs font-medium border text-center"
+                    style="background:#FAF8F4; color:#1F2328; border-color:#CFC4B0;">Sepia</button>
+            <button type="button" data-set-theme="light" class="px-2 py-2 rounded-lg text-xs font-medium border text-center"
+                    style="background:#FFFFFF; color:#111827; border-color:#D1D5DB;">Light</button>
+            <button type="button" data-set-theme="dark" class="px-2 py-2 rounded-lg text-xs font-medium border text-center"
+                    style="background:#13161B; color:#E5E7EB; border-color:#394354;">Dark</button>
+          </div>
+
+          <div class="text-[11px] font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Font Size</div>
+          <div class="flex items-center justify-between gap-2 mb-4 p-1.5 rounded-lg" style="background-color: var(--bg-subtle);">
+            <button id="fontDecBtn" type="button" class="px-3 py-1 rounded-md text-sm font-semibold" style="background-color: var(--bg-elevated); color: var(--text-primary);">A−</button>
+            <span id="fontSizeDisplay" class="text-xs font-mono font-medium" style="color: var(--text-secondary);">17.5px</span>
+            <button id="fontIncBtn" type="button" class="px-3 py-1 rounded-md text-sm font-semibold" style="background-color: var(--bg-elevated); color: var(--text-primary);">A+</button>
+          </div>
+
+          <div class="text-[11px] font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Line Height</div>
+          <div class="grid grid-cols-3 gap-2 mb-4">
+            <button type="button" data-set-lh="1.65" class="px-2 py-1.5 rounded-lg text-xs font-medium border" style="border-color: var(--border-color); color: var(--text-primary);">Compact</button>
+            <button type="button" data-set-lh="1.85" class="px-2 py-1.5 rounded-lg text-xs font-medium border" style="border-color: var(--border-color); color: var(--text-primary);">Book</button>
+            <button type="button" data-set-lh="2.05" class="px-2 py-1.5 rounded-lg text-xs font-medium border" style="border-color: var(--border-color); color: var(--text-primary);">Relaxed</button>
+          </div>
+
+          <div class="text-[11px] font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Typeface</div>
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            <button type="button" data-set-font="serif" class="px-3 py-1.5 rounded-lg text-xs font-medium border"
+                    style="font-family: var(--font-serif-body); border-color: var(--border-color); color: var(--text-primary);">Book Serif</button>
+            <button type="button" data-set-font="sans" class="px-3 py-1.5 rounded-lg text-xs font-medium border"
+                    style="font-family: var(--font-sans-body); border-color: var(--border-color); color: var(--text-primary);">Clean Sans</button>
+          </div>
+
+          <div class="text-[11px] font-semibold uppercase tracking-wider mb-2" style="color: var(--text-muted);">Reading Mode</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-set-mode="scroll" class="px-3 py-1.5 rounded-lg text-xs font-medium border"
+                    style="border-color: var(--border-color); color: var(--text-primary);">Book Scroll</button>
+            <button type="button" data-set-mode="focus" class="px-3 py-1.5 rounded-lg text-xs font-medium border"
+                    style="border-color: var(--border-color); color: var(--text-primary);">Slide Focus</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Print / PDF -->
+      <button id="printBtn" type="button" title="Print / Export PDF"
+              class="hidden sm:inline-flex p-2 rounded-lg border transition-colors"
+              style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       MAIN SHELL: SIDEBAR + READING DESK / BOOK CANVAS
+       ========================================================================= -->
+  <div class="flex flex-1 relative">
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="leftSidebar"
+           class="fixed lg:sticky top-14 left-0 z-30 h-[calc(100vh-3.5rem)] w-72 sm:w-80 flex-shrink-0 border-r flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 no-print"
+           style="background-color: var(--bg-sidebar); border-color: var(--border-color);">
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 border-b text-xs font-semibold" style="border-color: var(--border-color);">
+        <button id="tabContentsBtn" type="button" class="py-3 text-center border-b-2 transition-colors"
+                style="border-color: var(--accent-primary); color: var(--accent-primary);">
+          Contents (TOC)
+        </button>
+        <button id="tabLibraryBtn" type="button" class="py-3 text-center border-b-2 border-transparent transition-colors"
+                style="color: var(--text-muted);">
+          Library (<span id="libraryCountBadge">0</span>)
+        </button>
+      </div>
+
+      <!-- TAB 1: CONTENTS & IN-DOC SEARCH -->
+      <div id="panelContents" class="flex-1 flex flex-col overflow-hidden">
+        <div class="p-3 border-b space-y-2" style="border-color: var(--border-color);">
+          <div class="relative">
+            <input id="searchInput" type="text" placeholder="Search in document..."
+                   class="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg border outline-none"
+                   style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);" />
+            <svg class="w-3.5 h-3.5 absolute left-2.5 top-2.5" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <button id="clearSearchBtn" type="button" class="hidden absolute right-2 top-1.5 text-xs px-1 rounded" style="color: var(--text-muted);">✕</button>
+          </div>
+          <!-- Match Navigation Bar -->
+          <div id="searchMatchBar" class="hidden flex items-center justify-between text-[11px] px-1" style="color: var(--text-secondary);">
+            <span id="searchMatchCount">0 matches</span>
+            <div class="flex items-center gap-1">
+              <button id="prevMatchBtn" type="button" class="px-2 py-0.5 rounded border" style="border-color: var(--border-color); background: var(--bg-elevated);">↑</button>
+              <button id="nextMatchBtn" type="button" class="px-2 py-0.5 rounded border" style="border-color: var(--border-color); background: var(--bg-elevated);">↓</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[11px]" style="color: var(--text-muted);">
+            <span id="tocCountLabel">0 sections</span>
+            <button id="filterBookmarksBtn" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border"
+                    style="border-color: var(--border-color); color: var(--text-secondary);">
+              ★ Bookmarked
+            </button>
+          </div>
+        </div>
+        <nav id="tocList" class="flex-1 overflow-y-auto p-2 space-y-0.5"></nav>
+      </div>
+
+      <!-- TAB 2: LIBRARY -->
+      <div id="panelLibrary" class="hidden flex-1 flex-col overflow-hidden">
+        <div class="p-3 border-b flex gap-2" style="border-color: var(--border-color);">
+          <button id="sidebarUploadBtn" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium text-white text-center"
+                  style="background-color: var(--accent-primary);">+ Upload File</button>
+          <button id="sidebarPasteBtn" type="button" class="flex-1 py-1.5 px-2.5 rounded-lg text-xs font-medium border text-center"
+                  style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">Paste Text</button>
+        </div>
+        <div id="libraryList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+      </div>
+    </aside>
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebarBackdrop" class="hidden fixed inset-0 bg-black/40 z-20 lg:hidden"></div>
+
+    <!-- Main Canvas -->
+    <main id="mainWrapper" class="flex-1 min-w-0 px-3 sm:px-6 lg:px-10 py-6 sm:py-10 flex flex-col items-center">
+
+      <!-- EMPTY STATE: ACADEMIC READING DESK (Zero pre-loaded files) -->
+      <section id="emptyStateDesk" class="hidden w-full max-w-2xl my-auto py-6">
+        <div class="book-page rounded-2xl p-8 sm:p-12 text-center">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-5 font-serif text-2xl font-bold shadow-sm"
+               style="background-color: var(--accent-soft); color: var(--accent-primary);">
+            L
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-bold mb-2" style="font-family: var(--font-serif-body); color: var(--text-primary);">
+            Your Academic Reading Desk
+          </h2>
+          <p class="text-sm max-w-md mx-auto mb-8 leading-relaxed" style="color: var(--text-secondary);">
+            Upload your <code class="px-1.5 py-0.5 rounded text-xs" style="background: var(--bg-subtle);">.txt</code>,
+            <code class="px-1.5 py-0.5 rounded text-xs" style="background: var(--bg-subtle);">.md</code>, or
+            <code class="px-1.5 py-0.5 rounded text-xs" style="background: var(--bg-subtle);">.tex</code> lecture notes to read them in a distraction-free textbook layout with seamless KaTeX math, Bengali/English typography, and Markdown support.
+          </p>
+
+          <!-- Prominent Drop Zone -->
+          <div id="deskDropZone"
+               class="rounded-2xl border-2 border-dashed p-8 sm:p-10 mb-6 transition-all cursor-pointer"
+               style="border-color: var(--border-strong); background-color: var(--bg-subtle);">
+            <svg class="w-10 h-10 mx-auto mb-3 opacity-75" style="color: var(--accent-primary);" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+            </svg>
+            <div class="text-sm font-semibold mb-1" style="color: var(--text-primary);">Drag &amp; drop lecture files here</div>
+            <div class="text-xs mb-5" style="color: var(--text-muted);">Supports multiple .txt, .md, and .tex files</div>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <button id="deskUploadBtn" type="button"
+                      class="px-5 py-2.5 rounded-xl text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
+                      style="background-color: var(--accent-primary);">
+                Choose File(s)
+              </button>
+              <button id="deskPasteBtn" type="button"
+                      class="px-5 py-2.5 rounded-xl text-xs font-semibold border transition-colors"
+                      style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">
+                Paste Text
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px]" style="color: var(--text-muted);">
+            <span>✦ Seamless KaTeX Math</span>
+            <span>✦ GFM Markdown &amp; Tables</span>
+            <span>✦ Highlight.js Code</span>
+            <span>✦ Smart Bengali/English Physics</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOOK READING PAGE -->
+      <article id="bookPage" class="hidden book-page w-full rounded-2xl px-5 sm:px-12 md:px-16 py-8 sm:py-12 md:py-14">
+        <header id="chapterHeader" class="mb-10 pb-8 border-b text-center" style="border-color: var(--border-color);">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-widest mb-4 no-math"
+               style="background-color: var(--accent-soft); color: var(--accent-primary);">
+            <span>Academic Lecture Notes</span>
+          </div>
+          <h1 id="bookMainTitle" class="text-2xl sm:text-3xl md:text-[2.1rem] font-bold leading-snug mb-4 no-math"
+              style="font-family: var(--font-serif-body); color: var(--text-primary);"></h1>
+          <div id="bookMetaRow" class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs no-math" style="color: var(--text-muted);"></div>
+          <div class="flex items-center justify-center gap-3 mt-6 opacity-50" style="color: var(--accent-secondary);">
+            <span class="h-[1px] w-12" style="background-color: var(--border-strong);"></span>
+            <span class="text-sm">✦</span>
+            <span class="h-[1px] w-12" style="background-color: var(--border-strong);"></span>
+          </div>
+        </header>
+
+        <div id="bookBody" class="book-content"></div>
+
+        <!-- Slide Focus Mode Navigation -->
+        <div id="focusNavBar" class="hidden mt-10 pt-6 border-t flex items-center justify-between gap-4 no-print"
+             style="border-color: var(--border-color);">
+          <button id="prevSlideBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium border inline-flex items-center gap-2 disabled:opacity-40"
+                  style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">
+            ← Previous
+          </button>
+          <span id="focusSlideCounter" class="text-xs font-mono font-semibold" style="color: var(--text-muted);">1 / 1</span>
+          <button id="nextSlideBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-white inline-flex items-center gap-2 disabled:opacity-40"
+                  style="background-color: var(--accent-primary);">
+            Next →
+          </button>
+        </div>
+      </article>
+
+      <footer class="mt-8 mb-4 text-center text-xs no-print" style="color: var(--text-muted);">
+        Lectura Academic Book Reader • Drop any <code class="px-1 py-0.5 rounded" style="background:var(--bg-subtle);">.txt</code>, <code class="px-1 py-0.5 rounded" style="background:var(--bg-subtle);">.md</code>, or <code class="px-1 py-0.5 rounded" style="background:var(--bg-subtle);">.tex</code> file anywhere
+      </footer>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       QUICK REVISION DRAWER
+       ========================================================================= -->
+  <div id="revisionDrawer" class="hidden fixed inset-0 z-50 flex justify-end no-print">
+    <div id="revisionBackdrop" class="fixed inset-0 bg-black/40 backdrop-blur-[2px]"></div>
+    <aside class="relative w-full max-w-md h-full flex flex-col shadow-2xl border-l z-10"
+           style="background-color: var(--bg-page); border-color: var(--border-color);">
+      <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+        <div>
+          <h2 class="text-sm font-bold" style="color: var(--text-primary);">Quick Revision (সূত্র ও সারসংক্ষেপ)</h2>
+          <p class="text-[11px]" style="color: var(--text-muted);">Click any item to jump to its section</p>
+        </div>
+        <button id="closeRevisionBtn" type="button" class="p-1.5 rounded-lg text-sm" style="background-color: var(--bg-subtle); color: var(--text-primary);">✕</button>
+      </div>
+      <div id="revisionContent" class="flex-1 overflow-y-auto p-4 space-y-5"></div>
+    </aside>
+  </div>
+
+  <!-- =========================================================================
+       PASTE RAW TEXT MODAL
+       ========================================================================= -->
+  <div id="pasteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs no-print">
+    <div class="w-full max-w-xl rounded-2xl border shadow-2xl overflow-hidden"
+         style="background-color: var(--bg-elevated); border-color: var(--border-color);">
+      <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--border-color);">
+        <h3 class="text-sm font-bold" style="color: var(--text-primary);">Paste Lecture Note (Text / Markdown / LaTeX)</h3>
+        <button id="closePasteModalBtn" type="button" class="text-sm px-2 py-1 rounded-md" style="color: var(--text-muted);">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <input id="pasteTitleInput" type="text" placeholder="Document Title (optional — auto-detected from first line)"
+               class="w-full px-3.5 py-2 text-sm rounded-xl border outline-none"
+               style="background-color: var(--bg-page); border-color: var(--border-color); color: var(--text-primary);" />
+        <textarea id="pasteTextArea" rows="11" placeholder="Paste your Bengali/English lecture notes, Markdown, code, or LaTeX here..."
+                  class="w-full px-3.5 py-2.5 text-sm rounded-xl border outline-none font-mono"
+                  style="background-color: var(--bg-page); border-color: var(--border-color); color: var(--text-primary);"></textarea>
+      </div>
+      <div class="px-5 py-3.5 border-t flex justify-end gap-2" style="border-color: var(--border-color); background-color: var(--bg-subtle);">
+        <button id="cancelPasteBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-medium border"
+                style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-primary);">Cancel</button>
+        <button id="savePasteBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold text-white"
+                style="background-color: var(--accent-primary);">Add &amp; Read</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       GLOBAL DRAG & DROP OVERLAY
+       ========================================================================= -->
+  <div id="dropOverlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/55 backdrop-blur-sm no-print">
+    <div class="w-full max-w-md rounded-2xl border-2 border-dashed p-10 text-center"
+         style="background-color: var(--bg-page); border-color: var(--accent-primary);">
+      <div class="text-4xl mb-3">📖</div>
+      <h3 class="text-lg font-bold mb-1" style="color: var(--text-primary);">Drop Lecture File(s) Here</h3>
+      <p class="text-xs" style="color: var(--text-muted);">Supports .txt, .md, and .tex files</p>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 space-y-2 no-print"></div>
+
+  <!-- =========================================================================
+       APPLICATION SCRIPT (AUDITED, ZERO-ERROR, SAFE STORAGE + KATEX ENGINE)
+       ========================================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+         1. ANDROID-SAFE STORAGE HELPER (content:// & Private Mode Safe)
+         ----------------------------------------------------------------------- */
+      const memoryStore = new Map();
+      const safeStorage = {
+        getItem(key) {
+          try {
+            return window.localStorage.getItem(key);
+          } catch (e) {
+            return memoryStore.has(key) ? memoryStore.get(key) : null;
+          }
+        },
+        setItem(key, value) {
+          memoryStore.set(key, String(value));
+          try {
+            window.localStorage.setItem(key, String(value));
+          } catch (e) {
+            // In-memory fallback already updated
+          }
+        },
+        removeItem(key) {
+          memoryStore.delete(key);
+          try {
+            window.localStorage.removeItem(key);
+          } catch (e) {
+            // Ignore
+          }
+        }
+      };
+
+      /* -----------------------------------------------------------------------
+         2. APPLICATION STATE (ZERO PRE-LOADED FILES)
+         ----------------------------------------------------------------------- */
+      const STORAGE_KEYS = {
+        LIBRARY: 'lectura_v3_library',
+        SETTINGS: 'lectura_v3_settings',
+        BOOKMARKS: 'lectura_v3_bookmarks',
+        ACTIVE_ID: 'lectura_v3_active_id'
+      };
+
+      const state = {
+        library: [],
+        activeDocId: null,
+        parsedDoc: null,
+        viewMode: 'scroll', // 'scroll' | 'focus'
+        focusIndex: 0,
+        searchQuery: '',
+        searchMatches: [],
+        activeMatchIdx: -1,
+        onlyBookmarks: false,
+        bookmarks: {},
+        settings: {
+          theme: 'paper',
+          font: 'serif',
+          width: 'standard',
+          fontSize: 17.5,
+          lineHeight: 1.85,
+          smartMath: true
+        }
+      };
+
+      function loadState() {
+        try {
+          const savedLib = JSON.parse(safeStorage.getItem(STORAGE_KEYS.LIBRARY) || '[]');
+          state.library = Array.isArray(savedLib) ? savedLib : [];
+
+          const savedSettings = JSON.parse(safeStorage.getItem(STORAGE_KEYS.SETTINGS) || '{}');
+          if (savedSettings && typeof savedSettings === 'object') {
+            state.settings = Object.assign({}, state.settings, savedSettings);
+          }
+
+          const savedBookmarks = JSON.parse(safeStorage.getItem(STORAGE_KEYS.BOOKMARKS) || '{}');
+          state.bookmarks = savedBookmarks && typeof savedBookmarks === 'object' ? savedBookmarks : {};
+
+          const savedActive = safeStorage.getItem(STORAGE_KEYS.ACTIVE_ID);
+          if (savedActive && state.library.some(d => d.id === savedActive)) {
+            state.activeDocId = savedActive;
+          } else {
+            state.activeDocId = state.library.length > 0 ? state.library[0].id : null;
+          }
+        } catch (err) {
+          state.library = [];
+          state.activeDocId = null;
+        }
+      }
+
+      function saveLibrary() {
+        try { safeStorage.setItem(STORAGE_KEYS.LIBRARY, JSON.stringify(state.library)); } catch (e) {}
+      }
+      function saveSettings() {
+        try { safeStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings)); } catch (e) {}
+      }
+      function saveBookmarks() {
+        try { safeStorage.setItem(STORAGE_KEYS.BOOKMARKS, JSON.stringify(state.bookmarks)); } catch (e) {}
+      }
+
+      /* -----------------------------------------------------------------------
+         3. PHASE 1: UNICODE SENTINELS + MARKDOWN + DOMPURIFY + KATEX
+         ----------------------------------------------------------------------- */
+      const SENTINEL_START = '\uE000TOK';
+      const SENTINEL_END = '\uE001';
+      const SENTINEL_REGEX = /\uE000TOK(\d+)\uE001/g;
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderKatexSafe(tex, displayMode) {
+        const cleanTex = String(tex || '').trim();
+        if (!cleanTex) return '';
+        if (typeof window.katex !== 'undefined') {
+          try {
+            const rendered = window.katex.renderToString(cleanTex, {
+              displayMode: Boolean(displayMode),
+              throwOnError: false,
+              strict: 'ignore',
+              trust: false
+            });
+            return displayMode ? `<div class="math-display">${rendered}</div>` : rendered;
+          } catch (e) {
+            return `<span>${escapeHtml(cleanTex)}</span>`;
+          }
+        }
+        return displayMode
+          ? `<div class="math-display"><span>${escapeHtml(cleanTex)}</span></div>`
+          : `<span>${escapeHtml(cleanTex)}</span>`;
+      }
+
+      function renderCodeBlock(code, lang) {
+        const cleanLang = (lang || '').trim().toLowerCase();
+        let highlighted = escapeHtml(code);
+        if (typeof window.hljs !== 'undefined') {
+          try {
+            if (cleanLang && window.hljs.getLanguage(cleanLang)) {
+              highlighted = window.hljs.highlight(code, { language: cleanLang }).value;
+            } else {
+              highlighted = window.hljs.highlightAuto(code).value;
+            }
+          } catch (e) {
+            highlighted = escapeHtml(code);
+          }
+        }
+        const label = cleanLang ? escapeHtml(cleanLang) : 'code';
+        return `<div class="code-card"><div class="code-card-header"><span class="uppercase font-semibold tracking-wider">${label}</span><button type="button" class="copy-code-btn px-2 py-0.5 rounded border text-[11px]" style="border-color:var(--border-color);color:var(--text-primary);background:var(--bg-elevated);">Copy</button></div><pre><code class="hljs">${highlighted}</code></pre></div>`;
+      }
+
+      function restoreTokens(str, tokens) {
+        let out = str;
+        let iter = 0;
+        while (out.indexOf(SENTINEL_START) !== -1 && iter < 10) {
+          out = out.replace(SENTINEL_REGEX, (_, idx) => {
+            const val = tokens[Number(idx)];
+            return val !== undefined ? val : '';
+          });
+          iter++;
+        }
+        return out;
+      }
+
+      function parseSectionContent(rawText, sectionMeta, revisionCollector) {
+        const tokens = [];
+        const hold = (html) => {
+          const id = tokens.length;
+          tokens.push(html);
+          return `${SENTINEL_START}${id}${SENTINEL_END}`;
+        };
+
+        let text = String(rawText || '').replace(/\r\n/g, '\n');
+
+        // 1. Extract Fenced Code Blocks (``` or ~~~)
+        text = text.replace(/^([`~]{3,})([^\n]*)\n([\s\S]*?)^\1[ \t]*$/gm, (_, fence, lang, code) => {
+          return `\n\n${hold(renderCodeBlock(code.replace(/\n$/, ''), lang))}\n\n`;
+        });
+
+        // 2. Extract Inline Code
+        text = text.replace(/``([^`\n](?:[^`]|`(?!`))*?[^`\n]?)``/g, (_, code) => {
+          return hold(`<code>${escapeHtml(code.trim())}</code>`);
+        });
+        text = text.replace(/`([^`\n]+)`/g, (_, code) => {
+          return hold(`<code>${escapeHtml(code)}</code>`);
+        });
+
+        // 3. Extract Explicit Display LaTeX: $$...$$, \[...\], \begin{env}...\end{env}
+        text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
+          const rendered = renderKatexSafe(tex, true);
+          revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+          return `\n\n${hold(rendered)}\n\n`;
+        });
+        text = text.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => {
+          const rendered = renderKatexSafe(tex, true);
+          revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+          return `\n\n${hold(rendered)}\n\n`;
+        });
+        text = text.replace(/\\begin\{(equation\*?|align\*?|gather\*?|cases|matrix|pmatrix|bmatrix|vmatrix)\}([\s\S]+?)\\end\{\1\}/g, (full) => {
+          const rendered = renderKatexSafe(full, true);
+          revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+          return `\n\n${hold(rendered)}\n\n`;
+        });
+
+        // 4. Extract Explicit Inline LaTeX: \(...\) and $...$
+        text = text.replace(/\\\((.+?)\\\)/g, (_, tex) => {
+          const rendered = renderKatexSafe(tex, false);
+          if (tex.trim().length >= 3) {
+            revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+          }
+          return hold(rendered);
+        });
+
+        // Protect escaped \$
+        text = text.replace(/\\\$/g, () => hold('$'));
+
+        // Inline $...$ (ignoring plain currency like $50)
+        text = text.replace(/(^|[^\\$])\$(?!\s)((?:[^$\n]|(?:\n(?!\s*\n)))+?)(?<!\s)\$(?!\$)/g, (match, pre, tex) => {
+          if (/^\d[\d,.]*$/.test(tex.trim())) return match;
+          const rendered = renderKatexSafe(tex, false);
+          if (tex.trim().length >= 3) {
+            revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+          }
+          return pre + hold(rendered);
+        });
+
+        // 5. Footnotes
+        const footnoteDefs = {};
+        text = text.replace(/^\[\^([^\]]+)\]:[ \t]*(.+)$/gm, (_, id, def) => {
+          footnoteDefs[id] = def.trim();
+          return '';
+        });
+        text = text.replace(/\[\^([^\]]+)\]/g, (_, id) => {
+          if (footnoteDefs[id]) {
+            return hold(`<sup class="footnote-ref"><a href="#fn-${sectionMeta.id}-${escapeHtml(id)}">[${escapeHtml(id)}]</a></sup>`);
+          }
+          return `[^${id}]`;
+        });
+
+        // 6. Extended Markdown Highlight ==...==
+        text = text.replace(/==([^=\n]+)==/g, (_, inner) => `<mark class="hl-user">${inner}</mark>`);
+
+        // 7. Normalize leading '• ' bullet to Markdown '- '
+        text = text.replace(/^([ \t]*)•[ \t]+/gm, '$1- ');
+
+        // 8. Parse Markdown via Marked.js
+        let html = '';
+        if (typeof window.marked !== 'undefined') {
+          window.marked.setOptions({ gfm: true, breaks: true });
+          html = window.marked.parse(text);
+        } else {
+          html = text
+            .split(/\n{2,}/)
+            .map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`)
+            .join('\n');
+        }
+
+        // 9. Run DOMPurify ONLY on Markdown HTML while sentinels are in place (NEVER after KaTeX!)
+        if (typeof window.DOMPurify !== 'undefined') {
+          html = window.DOMPurify.sanitize(html, {
+            ADD_TAGS: ['mark', 'kbd', 'details', 'summary', 'u', 'sup', 'sub'],
+            ADD_ATTR: ['class', 'id', 'href', 'target', 'rel', 'type', 'checked', 'disabled', 'open']
+          });
+        }
+
+        // 10. Restore trusted KaTeX & Highlight.js HTML tokens
+        html = restoreTokens(html, tokens);
+
+        // 11. Append Footnotes
+        const fnKeys = Object.keys(footnoteDefs);
+        if (fnKeys.length > 0) {
+          html += `<div class="footnotes-block"><ol class="pl-5 space-y-1">` +
+            fnKeys.map(id => `<li id="fn-${sectionMeta.id}-${escapeHtml(id)}"><strong>[${escapeHtml(id)}]</strong> ${escapeHtml(footnoteDefs[id])}</li>`).join('') +
+            `</ol></div>`;
+        }
+
+        // 12. Phase 2: Detached DOM Post-Processing
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = html;
+
+        // 12a. Responsive Tables
+        wrapper.querySelectorAll('table').forEach((tbl) => {
+          if (tbl.parentElement && !tbl.parentElement.classList.contains('table-wrap')) {
+            const wrap = document.createElement('div');
+            wrap.className = 'table-wrap';
+            tbl.parentNode.insertBefore(wrap, tbl);
+            wrap.appendChild(tbl);
+          }
+        });
+
+        // 12b. GitHub/Obsidian Callouts
+        wrapper.querySelectorAll('blockquote').forEach((bq) => {
+          const firstP = bq.querySelector('p');
+          if (!firstP) return;
+          const m = firstP.innerHTML.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:<br\s*\/?>|\s*)([\s\S]*)$/i);
+          if (m) {
+            const type = m[1].toLowerCase();
+            const rest = m[2].trim();
+            const box = document.createElement('div');
+            box.className = `callout-box callout-${type}`;
+            box.innerHTML = `<div class="callout-label">✦ ${m[1].toUpperCase()}</div>`;
+            if (rest) {
+              const p = document.createElement('p');
+              p.innerHTML = rest;
+              box.appendChild(p);
+            }
+            Array.from(bq.children).slice(1).forEach(ch => box.appendChild(ch));
+            bq.replaceWith(box);
+            revisionCollector.callouts.push({
+              type: m[1].toUpperCase(),
+              html: box.innerHTML,
+              secId: sectionMeta.id,
+              secBadge: sectionMeta.badge,
+              secTitle: sectionMeta.title
+            });
+          }
+        });
+
+        // 12c. Bengali & English Academic Callouts + Custom Bengali/Roman/Alpha Lists
+        const calloutDefs = [
+          { re: /^(উপসংহার|Conclusion)\s*[:：]\s*([\s\S]+)$/i, cls: 'callout-tip', icon: '✦' },
+          { re: /^(কীভাবে করবে|সমাধান|Solution|Proof)\s*[:：]\s*([\s\S]+)$/i, cls: 'callout-note', icon: '◈' },
+          { re: /^(উদাহরণ|Example|Definition|Theorem|Formula)\s*[:：]\s*([\s\S]+)$/i, cls: 'callout-important', icon: '❖' },
+          { re: /^(নোট|বিঃদ্রঃ|মনে রাখবে|শর্টকাট|টিপস|Note|Tip|Important)\s*[:：]\s*([\s\S]+)$/i, cls: 'callout-warning', icon: '✎' },
+          { re: /^(Warning|Caution)\s*[:：]\s*([\s\S]+)$/i, cls: 'callout-caution', icon: '⚠' }
+        ];
+
+        const customListRe = /^([০-৯]+[.)]|\([ক-হ]\)|\([ivx]+\)|\([a-z]\))\s+(.+)$/i;
+
+        Array.from(wrapper.querySelectorAll('p')).forEach((p) => {
+          if (p.closest('.callout-box, blockquote, li')) return;
+
+          for (const def of calloutDefs) {
+            const m = p.innerHTML.trim().match(def.re);
+            if (m) {
+              const box = document.createElement('div');
+              box.className = `callout-box ${def.cls}`;
+              box.innerHTML = `<div class="callout-label">${def.icon} ${escapeHtml(m[1])}</div><p>${m[2]}</p>`;
+              p.replaceWith(box);
+              revisionCollector.callouts.push({
+                type: m[1],
+                html: `<p>${m[2]}</p>`,
+                secId: sectionMeta.id,
+                secBadge: sectionMeta.badge,
+                secTitle: sectionMeta.title
+              });
+              return;
+            }
+          }
+
+          const parts = p.innerHTML.split(/<br\s*\/?>/i).map(s => s.trim()).filter(Boolean);
+          if (parts.length > 0 && parts.every(part => customListRe.test(part.replace(/<[^>]+>/g, '').trim()))) {
+            const ul = document.createElement('ul');
+            ul.className = 'custom-marker-list';
+            parts.forEach((part) => {
+              const m = part.match(/^([০-৯]+[.)]|\([ক-হ]\)|\([ivx]+\)|\([a-z]\))\s+([\s\S]+)$/i);
+              if (m) {
+                const li = document.createElement('li');
+                li.innerHTML = `<span class="custom-marker">${escapeHtml(m[1])}</span><span>${m[2]}</span>`;
+                ul.appendChild(li);
+              }
+            });
+            p.replaceWith(ul);
+          }
+        });
+
+        // 12d. Phase 2 Smart Plain-Text Math -> KaTeX TreeWalker
+        if (state.settings.smartMath) {
+          applySmartMathTreeWalker(wrapper, sectionMeta, revisionCollector);
+        }
+
+        return wrapper.innerHTML;
+      }
+
+      /* -----------------------------------------------------------------------
+         4. PHASE 2: SAFE NON-MUTATING DOM TREEWALKER (PLAIN-TEXT MATH -> KATEX)
+         ----------------------------------------------------------------------- */
+      function applySmartMathTreeWalker(root, sectionMeta, revisionCollector) {
+        const SKIP_TAGS = new Set([
+          'CODE', 'PRE', 'SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT',
+          'BUTTON', 'SELECT', 'A', 'KBD', 'SVG', 'MATH', 'SUP', 'SUB'
+        ]);
+
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            let el = node.parentElement;
+            while (el && el !== root) {
+              if (SKIP_TAGS.has(el.tagName)) return NodeFilter.FILTER_REJECT;
+              if (el.classList && (
+                el.classList.contains('katex') ||
+                el.classList.contains('katex-display') ||
+                el.classList.contains('katex-html') ||
+                el.classList.contains('katex-mathml') ||
+                el.classList.contains('no-math') ||
+                el.classList.contains('slide-badge') ||
+                el.classList.contains('callout-label') ||
+                el.classList.contains('code-card')
+              )) {
+                return NodeFilter.FILTER_REJECT;
+              }
+              el = el.parentElement;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        // Collect all eligible text nodes BEFORE mutating the DOM
+        const nodes = [];
+        let curr;
+        while ((curr = walker.nextNode())) nodes.push(curr);
+
+        nodes.forEach((node) => {
+          try {
+            const original = node.nodeValue;
+            const enhanced = enhancePlainTextToKatex(original, sectionMeta, revisionCollector);
+            if (enhanced !== original && node.parentNode) {
+              const span = document.createElement('span');
+              span.innerHTML = enhanced;
+              const frag = document.createDocumentFragment();
+              while (span.firstChild) frag.appendChild(span.firstChild);
+              node.parentNode.replaceChild(frag, node);
+            }
+          } catch (err) {
+            // Never crash rendering on any individual text node
+          }
+        });
+      }
+
+      /**
+       * Convert a matched plain-text math expression into clean LaTeX for KaTeX.
+       * Protects \text{...} segments with placeholders so operator regexes never corrupt Bengali text.
+       */
+      function plainMathToLatex(expr) {
+        let s = String(expr || '').trim();
+        const textHolders = [];
+        const holdText = (latexFragment) => {
+          const id = textHolders.length;
+          textHolders.push(latexFragment);
+          return `\uE002TXT${id}\uE003`;
+        };
+
+        // 1. Bengali word fractions: "মোট চার্জ প্রবাহ / মোট সময়" -> \frac{\text{...}}{\text{...}}
+        s = s.replace(/([\u0980-\u09FF][\u0980-\u09FF\s]*?)\s*\/\s*([\u0980-\u09FF][\u0980-\u09FF\s]*?)(?=\s*(?:=|≠|∝|→|$|[।,;]))/g,
+          (_, num, den) => holdText(`\\frac{\\text{${num.trim()}}}{\\text{${den.trim()}}}`)
+        );
+
+        // 2. Remaining Bengali words inside math (e.g. ফলাফল ∝ কারণ)
+        s = s.replace(/([\u0980-\u09FF]+(?:\s+[\u0980-\u09FF]+)*)/g,
+          (_, bn) => holdText(`\\text{${bn.trim()}}`)
+        );
+
+        // 3. Scientific notation: +1.6 x 10^-19 C -> +1.6 \times 10^{-19}\text{ C}
+        s = s.replace(/([+-]?\d+(?:\.\d+)?)\s*[xX×]\s*10\^([+-]?\d+)(?:\s+([A-Za-zΩ]+(?:\/[A-Za-z0-9^+-]+)?))?/g,
+          (_, coef, exp, unit) => `${coef} \\times 10^{${exp}}${unit ? holdText(`\\text{ ${unit}}`) : ''}`
+        );
+
+        // 4. Integrals: ∫I dt, ∫dq, ∫dt
+        s = s.replace(/∫\s*([A-Za-z0-9ΔΩ^_{}]+)\s+(d[A-Za-z])/g, '\\int $1\\,$2');
+        s = s.replace(/∫\s*(d[A-Za-z])/g, '\\int $1');
+        s = s.replace(/∫/g, '\\int ');
+
+        // 5. Functions & roots
+        s = s.replace(/\bsqrt\(([^)]+)\)/gi, '\\sqrt{$1}');
+        s = s.replace(/√\(([^)]+)\)/g, '\\sqrt{$1}');
+        s = s.replace(/\b(sin|cos|tan|cot|sec|csc|log|ln|lim)\b/g, '\\$1');
+
+        // 6. Exponents: e^(-3t) -> e^{-3t}, t^2 -> t^{2}, Ω^-1 -> \Omega^{-1}
+        s = s.replace(/([A-Za-z0-9Ω\)\]])\^\(([^)]+)\)/g, '$1^{$2}');
+        s = s.replace(/([A-Za-z0-9Ω\)\]])\^([+-]?[A-Za-z0-9]+)/g, '$1^{$2}');
+
+        // 7. Parenthesized fractions: (1/R) -> \left(\frac{1}{R}\right)
+        s = s.replace(/\(\s*([A-Za-z0-9ΔΩ\\{}^_+-]+)\s*\/\s*([A-Za-z0-9ΔΩ\\{}^_+-]+)\s*\)/g,
+          (_, num, den) => `\\left(\\frac{${num.trim()}}{${den.trim()}}\\right)`
+        );
+
+        // 8. Standard fractions: Δq / Δt, ds / dt, 1/R, Q / t
+        s = s.replace(/((?:\\Delta\s*|Δ)?[A-Za-z0-9Ω^_{}]+)\s*\/\s*((?:\\Delta\s*|Δ)?[A-Za-z0-9Ω^_{}]+)/g,
+          (_, num, den) => `\\frac{${num.trim()}}{${den.trim()}}`
+        );
+
+        // 9. Physics subscripted variables: VA -> V_A, VB -> V_B, q1 -> q_1, q2 -> q_2
+        s = s.replace(/\bV([AB])\b/g, 'V_$1');
+        s = s.replace(/\b([qvtRImFVEnxyr])([0-9])\b/g, '$1_$2');
+        s = s.replace(/ε0/g, '\\varepsilon_0');
+        s = s.replace(/μ0/g, '\\mu_0');
+
+        // 10. Electron / Positron charges
+        s = s.replace(/(^|[^A-Za-z0-9])e-(?![A-Za-z0-9])/g, '$1e^{-}');
+        s = s.replace(/(^|[^A-Za-z0-9])e\+(?![A-Za-z0-9])/g, '$1e^{+}');
+
+        // 11. Operators, relations & Greek symbols
+        s = s.replace(/\s*\*\s*/g, ' \\cdot ');
+        s = s.replace(/!=/g, ' \\neq ');
+        s = s.replace(/≠/g, ' \\neq ');
+        s = s.replace(/∝/g, ' \\propto ');
+        s = s.replace(/<=/g, ' \\le ');
+        s = s.replace(/≤/g, ' \\le ');
+        s = s.replace(/>=/g, ' \\ge ');
+        s = s.replace(/≥/g, ' \\ge ');
+        s = s.replace(/≈/g, ' \\approx ');
+        s = s.replace(/->|→/g, ' \\to ');
+        s = s.replace(/±|\+-/g, ' \\pm ');
+
+        const greekMap = {
+          'Δ': '\\Delta ', 'Ω': '\\Omega', 'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma',
+          'θ': '\\theta', 'λ': '\\lambda', 'μ': '\\mu', 'π': '\\pi', 'ρ': '\\rho',
+          'σ': '\\sigma', 'τ': '\\tau', 'φ': '\\phi', 'ω': '\\omega', 'ε': '\\varepsilon'
+        };
+        s = s.replace(/[ΔΩαβγθλμπρστφωε]/g, ch => greekMap[ch] || ch);
+
+        // 12. Restore protected \text{...} segments
+        s = s.replace(/\uE002TXT(\d+)\uE003/g, (_, idx) => textHolders[Number(idx)] || '');
+
+        return s.replace(/\s{2,}/g, ' ').trim();
+      }
+
+      /**
+       * Scan a balanced math expression starting at `startIdx` in `str`.
+       * Guarantees strict forward progress and never includes Bengali dari '।'.
+       */
+      function scanBalancedEquation(str, startIdx) {
+        let i = startIdx;
+        let depth = 0;
+        const len = str.length;
+
+        while (i < len) {
+          const ch = str[i];
+
+          if (ch === '(') {
+            const ahead = str.slice(i + 1);
+            // Stop if '(' starts a Bengali or English prose parenthetical
+            if (/^\s*[\u0980-\u09FF]/.test(ahead) || /^\s*[A-Za-z]{4,}/.test(ahead)) {
+              break;
+            }
+            depth++;
+            i++;
+            continue;
+          }
+          if (ch === ')') {
+            if (depth > 0) {
+              depth--;
+              i++;
+              continue;
+            }
+            break;
+          }
+
+          // Hard sentence/clause terminators (including Bengali dari '।')
+          if (depth === 0 && /[।,;:\]\[\n!?]/.test(ch)) {
+            break;
+          }
+
+          // Stop at Bengali prose UNLESS it's a Bengali word-fraction inside an equation
+          if (depth === 0 && /[\u0980-\u09FF]/.test(ch)) {
+            const rest = str.slice(i);
+            const bnFrac = rest.match(/^[\u0980-\u09FF][\u0980-\u09FF\s]*?\/[\u0980-\u09FF\s]+?(?=\s*(?:=|≠|∝|→|[।,;]|$))/);
+            if (bnFrac && bnFrac[0].length > 0) {
+              i += bnFrac[0].length;
+              continue;
+            }
+            break;
+          }
+
+          // Stop at long English prose words (4+ letters) unless math function
+          if (depth === 0 && /[A-Za-z]/.test(ch)) {
+            const wordMatch = str.slice(i).match(/^[A-Za-z]+/);
+            if (wordMatch) {
+              const w = wordMatch[0];
+              if (w.length >= 4 && !/^(sin|cos|tan|cot|sec|csc|log|lim|sqrt|exp)$/i.test(w)) {
+                break;
+              }
+            }
+          }
+
+          i++;
+        }
+
+        let end = i;
+        while (end > startIdx && /[\s.,;:।]$/.test(str.slice(startIdx, end))) {
+          end--;
+        }
+        return end;
+      }
+
+      /**
+       * Main Phase 2 plain-text -> KaTeX converter using Unicode sentinels.
+       */
+      function enhancePlainTextToKatex(rawText, sectionMeta, revisionCollector) {
+        let s = rawText;
+        const localTokens = [];
+        const holdTex = (tex, recordFormula) => {
+          const html = renderKatexSafe(tex, false);
+          if (recordFormula && revisionCollector) {
+            revisionCollector.formulas.push({ html, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+          }
+          const id = localTokens.length;
+          localTokens.push(html);
+          return `${SENTINEL_START}${id}${SENTINEL_END}`;
+        };
+
+        // 0. Clean Bengali prose arrows: "তড়িৎ প্রবাহ -> ইলেকট্রনের" -> "তড়িৎ প্রবাহ → ইলেকট্রনের"
+        s = s.replace(/([\u0980-\u09FF])\s*->\s*([\u0980-\u09FF])/g, '$1 → $2');
+
+        // 1. Bengali proportional / word-fraction relations (e.g. "ফলাফল ∝ কারণ")
+        s = s.replace(/([\u0980-\u09FF]+)\s*∝\s*([\u0980-\u09FF]+)/g, (_, lhs, rhs) => {
+          return holdTex(`\\text{${lhs}} \\propto \\text{${rhs}}`, true);
+        });
+
+        // 2. Full & Chained Equations / Relations with balanced-parenthesis scanner
+        const eqStartRe = /(^|[^A-Za-z0-9\uE000\uE001])((?:∫\s*d?[A-Za-z]|Δ[A-Za-z]|V[AB]|[A-Za-z](?:\^\d)?)(?:\s*(?:=|≠|!=|∝|≤|<=|≥|>=|<|>|→|->)))/g;
+        let out = '';
+        let cursor = 0;
+        let m;
+        while ((m = eqStartRe.exec(s)) !== null) {
+          const prefixLen = m[1].length;
+          const matchStart = m.index + prefixLen;
+          if (matchStart < cursor) {
+            eqStartRe.lastIndex = Math.max(eqStartRe.lastIndex, cursor);
+            continue;
+          }
+
+          const matchEnd = scanBalancedEquation(s, matchStart);
+          if (matchEnd <= matchStart) {
+            eqStartRe.lastIndex = matchStart + 1;
+            continue;
+          }
+
+          const candidate = s.slice(matchStart, matchEnd).trim();
+          if (candidate.length >= 3 && !/^[A-Za-z]{4,}/.test(candidate)) {
+            out += s.slice(cursor, matchStart);
+            const tex = plainMathToLatex(candidate);
+            const isFormula = candidate.length >= 4 && !/^[tqv]\s*=\s*\d+$/.test(candidate);
+            out += holdTex(tex, isFormula);
+            cursor = matchEnd;
+            eqStartRe.lastIndex = matchEnd;
+          }
+        }
+        out += s.slice(cursor);
+        s = out;
+
+        // 3. Standalone Scientific Notation: +1.6 x 10^-19 C, -1.6 x 10^-19 C
+        s = s.replace(/([+-]?\d+(?:\.\d+)?\s*[xX×]\s*10\^[+-]?\d+(?:\s+[A-Za-zΩ]+(?:\/[A-Za-z0-9^+-]+)?)?)/g, (match) => {
+          return holdTex(plainMathToLatex(match), false);
+        });
+
+        // 4. Standalone Integrals: ∫I dt, ∫dq, ∫dt
+        s = s.replace(/(∫\s*[A-Za-z0-9ΔΩ]*\s*d[A-Za-z])/g, (match) => {
+          return holdTex(plainMathToLatex(match), false);
+        });
+
+        // 5. Standalone Calculus/Math Fractions: d/dt, dq/dt, ds/dt, Δq / Δt, 1/R, 1/2
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001\/])((?:d[qsvxy]?|Δ[qStVx]|1)\s*\/\s*(?:d[tx]|Δ[tx]|R|2))(?![A-Za-z0-9\/])/g, (_, pre, match) => {
+          return pre + holdTex(plainMathToLatex(match), false);
+        });
+
+        // 6. Standalone Exponents: Ω^-1, e^(-3t), t^2, 10^-19
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])((?:[A-Za-z0-9Ω]+|m\/s)\^(?:\([^)]+\)|[+-]?[A-Za-z0-9]+))(?![A-Za-z0-9])/g, (_, pre, match) => {
+          return pre + holdTex(plainMathToLatex(match), false);
+        });
+
+        // 7. Standalone Greek/Delta math symbols: Δt, Δq, ΔS, ΔV, Ω, α, β, γ, θ, λ, μ, π, ρ, σ, τ, φ, ω, ε0, μ0
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])(Δ[A-Za-z]|[Ωαβγθλμπρστφω]|ε0|μ0)(?![A-Za-z0-9])/g, (_, pre, match) => {
+          return pre + holdTex(plainMathToLatex(match), false);
+        });
+
+        // 8. Standalone Physics Subscripted Variables: VA, VB, q1, q2, v1, v2, t1, t2, R1, R2, I1, I2
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])(V[AB]|[qvtRImFVEnxyr][0-9])(?![A-Za-z0-9])/g, (_, pre, match) => {
+          return pre + holdTex(plainMathToLatex(match), false);
+        });
+
+        // 9. Standalone Electron / Positron charges: e-, e+
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])(e[-+])(?![A-Za-z0-9])/g, (_, pre, match) => {
+          return pre + holdTex(plainMathToLatex(match), false);
+        });
+
+        // 10. Contextual Single-Letter Physics Variables
+        // 10a. Inside parentheses: (G), (R), (I), (V), (v), (q), (s), (t), (p), (m), (Q)
+        s = s.replace(/\(([GRIVvqstpmQ])\)/g, (_, v) => `(${holdTex(v, false)})`);
+        // 10b. After comma in parentheses: (Instantaneous Velocity, v)
+        s = s.replace(/(,\s*)([GRIVvqstpmQ])\)/g, (_, pre, v) => `${pre}${holdTex(v, false)})`);
+        // 10c. Axis notation: Y-অক্ষ, X-অক্ষ, Z-অক্ষ
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])([XYZ])(-অক্ষ)/g, (_, pre, axis, rest) => `${pre}${holdTex(axis, false)}${rest}`);
+        // 10d. Graph versus notation: V বনাম I, I বনাম V, q বনাম t, I বনাম t
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])([VIqtSvmF])\s+(বনাম)\s+([VIqtSvmF])(?![A-Za-z0-9])/g,
+          (_, pre, a, vs, b) => `${pre}${holdTex(a, false)} ${vs} ${holdTex(b, false)}`
+        );
+        // 10e. Single variable flanked by Bengali prose (e.g. "q এর", "t এর", "I থেকে q")
+        s = s.replace(/([\u0980-\u09FF]\s)([VIqtSRGmF])(?=\s[\u0980-\u09FF]|[,।)])/g, (_, pre, v) => `${pre}${holdTex(v, false)}`);
+
+        if (localTokens.length === 0 && s === rawText) {
+          return rawText;
+        }
+
+        const escaped = escapeHtml(s);
+        return restoreTokens(escaped, localTokens);
+      }
+
+      /* -----------------------------------------------------------------------
+         5. SMART SECTION & SLIDE AUTO-SEGMENTATION
+         ----------------------------------------------------------------------- */
+      function parseDocument(rawText, fallbackTitle) {
+        const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+        let docTitle = fallbackTitle || 'Untitled Document';
+        let startLine = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+          const t = lines[i].trim();
+          if (t) {
+            if (t.startsWith('# ')) {
+              docTitle = t.replace(/^#\s+/, '').trim();
+              startLine = i + 1;
+            } else if (t.length <= 120 && !/^(স্লাইড|Slide|Chapter|Section|Part)\s*[০-৯0-9]+/i.test(t)) {
+              docTitle = t;
+              startLine = i + 1;
+            }
+            break;
+          }
+        }
+
+        const sections = [];
+        let current = null;
+        let inFence = false;
+
+        const slideRe = /^(?:(স্লাইড|অধ্যায়|লেকচার|পর্ব|টপিক)\s*([০-৯0-9]+)\s*[:：\-—]?\s*(.*)|(Slide|Chapter|Section|Part|Lecture|Topic)\s*([0-9]+)\s*[:：\-—]?\s*(.*))$/i;
+        const h1h2Re = /^(#{1,2})\s+(.+)$/;
+
+        for (let i = startLine; i < lines.length; i++) {
+          const line = lines[i];
+          const trimmed = line.trim();
+
+          if (/^([`~]{3,})/.test(trimmed)) {
+            inFence = !inFence;
+          }
+
+          if (!inFence) {
+            const slideMatch = trimmed.match(slideRe);
+            const headingMatch = trimmed.match(h1h2Re);
+
+            if (slideMatch) {
+              const badge = slideMatch[1]
+                ? `${slideMatch[1]} ${slideMatch[2]}`
+                : `${slideMatch[4].toUpperCase()} ${slideMatch[5].padStart(2, '0')}`;
+              const title = (slideMatch[3] || slideMatch[6] || badge).trim();
+              current = {
+                id: `sec-${sections.length + 1}`,
+                index: sections.length,
+                badge,
+                title,
+                rawLines: []
+              };
+              sections.push(current);
+              continue;
+            } else if (headingMatch) {
+              current = {
+                id: `sec-${sections.length + 1}`,
+                index: sections.length,
+                badge: `SECTION ${String(sections.length + 1).padStart(2, '0')}`,
+                title: headingMatch[2].trim(),
+                rawLines: []
+              };
+              sections.push(current);
+              continue;
+            }
+          }
+
+          if (!current) {
+            if (!trimmed) continue;
+            current = {
+              id: 'sec-1',
+              index: 0,
+              badge: 'CHAPTER 01',
+              title: docTitle,
+              rawLines: []
+            };
+            sections.push(current);
+          }
+          current.rawLines.push(line);
+        }
+
+        const revisionCollector = { formulas: [], callouts: [] };
+        sections.forEach((sec) => {
+          sec.html = parseSectionContent(sec.rawLines.join('\n'), sec, revisionCollector);
+        });
+
+        const seenFormula = new Set();
+        const uniqueFormulas = revisionCollector.formulas.filter((f) => {
+          const key = f.html.replace(/<[^>]+>/g, '').trim();
+          if (!key || seenFormula.has(key)) return false;
+          seenFormula.add(key);
+          return true;
+        });
+
+        const wordCount = String(rawText || '').trim().split(/\s+/).filter(Boolean).length;
+        return {
+          title: docTitle,
+          sections,
+          wordCount,
+          readingMinutes: Math.max(1, Math.ceil(wordCount / 180)),
+          formulas: uniqueFormulas,
+          callouts: revisionCollector.callouts
+        };
+      }
+
+      /* -----------------------------------------------------------------------
+         6. UI RENDERING
+         ----------------------------------------------------------------------- */
+      function getActiveDoc() {
+        return state.library.find(d => d.id === state.activeDocId) || null;
+      }
+
+      function isBookmarked(docId, secId) {
+        return Array.isArray(state.bookmarks[docId]) && state.bookmarks[docId].includes(secId);
+      }
+
+      function toggleBookmark(secId) {
+        const docId = state.activeDocId;
+        if (!docId) return;
+        if (!state.bookmarks[docId]) state.bookmarks[docId] = [];
+        const idx = state.bookmarks[docId].indexOf(secId);
+        if (idx >= 0) {
+          state.bookmarks[docId].splice(idx, 1);
+          showToast('Bookmark removed');
+        } else {
+          state.bookmarks[docId].push(secId);
+          showToast('Section bookmarked ★');
+        }
+        saveBookmarks();
+        renderBookBody();
+        renderTOC();
+        renderRevisionDrawer();
+      }
+
+      function renderAll() {
+        document.getElementById('libraryCountBadge').textContent = String(state.library.length);
+        renderLibrary();
+
+        const doc = getActiveDoc();
+        const emptyDesk = document.getElementById('emptyStateDesk');
+        const bookPage = document.getElementById('bookPage');
+
+        if (!doc) {
+          state.parsedDoc = null;
+          emptyDesk.classList.remove('hidden');
+          bookPage.classList.add('hidden');
+          document.getElementById('toolbarDocTitle').textContent = 'Lectura';
+          document.getElementById('toolbarSubMeta').innerHTML = '<span>Academic Book Reader</span>';
+          document.getElementById('tocList').innerHTML = '<div class="text-xs text-center py-8" style="color:var(--text-muted);">Upload a file to see contents</div>';
+          document.getElementById('tocCountLabel').textContent = '0 sections';
+          document.getElementById('revisionContent').innerHTML = '<p class="text-xs text-center py-8" style="color:var(--text-muted);">Open a document to see formulas &amp; key callouts.</p>';
+          document.getElementById('readingProgressBar').style.width = '0%';
+          return;
+        }
+
+        emptyDesk.classList.add('hidden');
+        bookPage.classList.remove('hidden');
+
+        state.parsedDoc = parseDocument(doc.content, doc.title);
+        if (state.focusIndex >= state.parsedDoc.sections.length) state.focusIndex = 0;
+
+        document.getElementById('toolbarDocTitle').textContent = state.parsedDoc.title;
+        document.getElementById('toolbarSubMeta').innerHTML = `
+          <span id="toolbarProgressText">0% read</span>
+          <span>•</span>
+          <span>${state.parsedDoc.sections.length} sections</span>
+        `;
+        document.getElementById('bookMainTitle').textContent = state.parsedDoc.title;
+        document.getElementById('bookMetaRow').innerHTML = `
+          <span>${state.parsedDoc.sections.length} Sections</span>
+          <span>•</span>
+          <span>~${state.parsedDoc.readingMinutes} min read</span>
+          <span>•</span>
+          <span>${state.parsedDoc.formulas.length} Formulas</span>
+        `;
+
+        renderBookBody();
+        renderTOC();
+        renderRevisionDrawer();
+        updateProgress();
+      }
+
+      function renderBookBody() {
+        if (!state.parsedDoc) return;
+        const container = document.getElementById('bookBody');
+        const focusNavBar = document.getElementById('focusNavBar');
+        const sections = state.parsedDoc.sections;
+
+        if (sections.length === 0) {
+          container.innerHTML = `<p class="text-center py-12" style="color: var(--text-muted);">This document appears to be empty.</p>`;
+          focusNavBar.classList.add('hidden');
+          return;
+        }
+
+        const toRender = state.viewMode === 'focus' ? [sections[state.focusIndex]] : sections;
+
+        container.innerHTML = toRender.map((sec) => {
+          const bmk = isBookmarked(state.activeDocId, sec.id);
+          return `
+            <section id="${sec.id}" class="slide-section">
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                  <span class="slide-badge inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-1.5"
+                        style="background-color: var(--bg-subtle); color: var(--accent-secondary); border: 1px solid var(--border-color);">
+                    ${escapeHtml(sec.badge)}
+                  </span>
+                  <h2 class="text-xl sm:text-2xl font-bold leading-snug !mt-0 !mb-0 no-math" style="color: var(--text-primary);">
+                    ${escapeHtml(sec.title)}
+                  </h2>
+                </div>
+                <button type="button" data-bookmark-id="${sec.id}" title="Bookmark section"
+                        class="p-1.5 rounded-lg text-base flex-shrink-0 no-print"
+                        style="color: ${bmk ? '#D97706' : 'var(--text-muted)'}; background-color: var(--bg-subtle);">
+                  ${bmk ? '★' : '☆'}
+                </button>
+              </div>
+              <div class="section-body">${sec.html}</div>
+            </section>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-bookmark-id]').forEach((btn) => {
+          btn.addEventListener('click', () => toggleBookmark(btn.getAttribute('data-bookmark-id')));
+        });
+
+        container.querySelectorAll('.copy-code-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const codeEl = btn.closest('.code-card').querySelector('pre code');
+            if (!codeEl) return;
+            const ta = document.createElement('textarea');
+            ta.value = codeEl.textContent;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            ta.remove();
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+          });
+        });
+
+        applySearchHighlights(container);
+
+        if (state.viewMode === 'focus') {
+          focusNavBar.classList.remove('hidden');
+          document.getElementById('focusSlideCounter').textContent = `${state.focusIndex + 1} / ${sections.length}`;
+          document.getElementById('prevSlideBtn').disabled = state.focusIndex === 0;
+          document.getElementById('nextSlideBtn').disabled = state.focusIndex === sections.length - 1;
+        } else {
+          focusNavBar.classList.add('hidden');
+        }
+      }
+
+      function applySearchHighlights(container) {
+        state.searchMatches = [];
+        state.activeMatchIdx = -1;
+        const matchBar = document.getElementById('searchMatchBar');
+        const q = state.searchQuery.trim();
+
+        if (!q || q.length < 2) {
+          matchBar.classList.add('hidden');
+          return;
+        }
+
+        const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(escaped, 'gi');
+
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (!node.nodeValue || !re.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+            re.lastIndex = 0;
+            const p = node.parentElement;
+            if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.closest('.katex'))) {
+              return NodeFilter.FILTER_REJECT;
+            }
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) nodes.push(n);
+
+        nodes.forEach((textNode) => {
+          const val = textNode.nodeValue;
+          const frag = document.createDocumentFragment();
+          let lastIdx = 0;
+          re.lastIndex = 0;
+          let m;
+          while ((m = re.exec(val)) !== null) {
+            if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+            const mark = document.createElement('mark');
+            mark.className = 'search-hit';
+            mark.textContent = m[0];
+            frag.appendChild(mark);
+            state.searchMatches.push(mark);
+            lastIdx = m.index + m[0].length;
+          }
+          if (lastIdx < val.length) frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+          if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
+        });
+
+        matchBar.classList.remove('hidden');
+        document.getElementById('searchMatchCount').textContent = `${state.searchMatches.length} match${state.searchMatches.length === 1 ? '' : 'es'}`;
+        if (state.searchMatches.length > 0) jumpToMatch(0);
+      }
+
+      function jumpToMatch(idx) {
+        if (state.searchMatches.length === 0) return;
+        if (state.activeMatchIdx >= 0 && state.searchMatches[state.activeMatchIdx]) {
+          state.searchMatches[state.activeMatchIdx].classList.remove('active-hit');
+        }
+        state.activeMatchIdx = (idx + state.searchMatches.length) % state.searchMatches.length;
+        const target = state.searchMatches[state.activeMatchIdx];
+        target.classList.add('active-hit');
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('searchMatchCount').textContent = `${state.activeMatchIdx + 1} / ${state.searchMatches.length}`;
+      }
+
+      function renderTOC() {
+        if (!state.parsedDoc) return;
+        const tocList = document.getElementById('tocList');
+        const sections = state.parsedDoc.sections;
+        const q = state.searchQuery.toLowerCase();
+
+        const filtered = sections.filter((sec) => {
+          if (state.onlyBookmarks && !isBookmarked(state.activeDocId, sec.id)) return false;
+          if (q) {
+            return `${sec.badge} ${sec.title} ${sec.rawLines.join(' ')}`.toLowerCase().includes(q);
+          }
+          return true;
+        });
+
+        document.getElementById('tocCountLabel').textContent = `${filtered.length} of ${sections.length} sections`;
+
+        if (filtered.length === 0) {
+          tocList.innerHTML = `<div class="text-xs text-center py-8" style="color: var(--text-muted);">No matching sections</div>`;
+          return;
+        }
+
+        tocList.innerHTML = filtered.map((sec) => {
+          const active = state.viewMode === 'focus' && state.focusIndex === sec.index;
+          const bmk = isBookmarked(state.activeDocId, sec.id);
+          return `
+            <button type="button" data-toc-index="${sec.index}" data-toc-id="${sec.id}"
+                    class="toc-item w-full text-left px-3 py-2 rounded-lg text-xs transition-colors flex items-start justify-between gap-2"
+                    style="background-color: ${active ? 'var(--accent-soft)' : 'transparent'}; color: ${active ? 'var(--accent-primary)' : 'var(--text-secondary)'};">
+              <div class="min-w-0">
+                <div class="text-[10px] font-semibold uppercase tracking-wide opacity-75">${escapeHtml(sec.badge)}</div>
+                <div class="font-medium truncate">${escapeHtml(sec.title)}</div>
+              </div>
+              ${bmk ? '<span class="text-amber-500 text-xs flex-shrink-0">★</span>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        tocList.querySelectorAll('[data-toc-index]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-toc-index'), 10);
+            const id = btn.getAttribute('data-toc-id');
+            if (state.viewMode === 'focus') {
+              state.focusIndex = idx;
+              renderBookBody();
+              renderTOC();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              const el = document.getElementById(id);
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            closeMobileSidebar();
+          });
+        });
+      }
+
+      function renderLibrary() {
+        const libList = document.getElementById('libraryList');
+        if (state.library.length === 0) {
+          libList.innerHTML = `<div class="text-xs text-center py-10 px-4" style="color: var(--text-muted);">Your library is empty. Upload a .txt, .md, or .tex file to begin.</div>`;
+          return;
+        }
+
+        libList.innerHTML = state.library.map((doc) => {
+          const isActive = doc.id === state.activeDocId;
+          return `
+            <div class="p-3 rounded-xl border transition-all cursor-pointer"
+                 data-doc-id="${doc.id}"
+                 style="background-color: ${isActive ? 'var(--accent-soft)' : 'var(--bg-elevated)'}; border-color: ${isActive ? 'var(--accent-primary)' : 'var(--border-color)'};">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold leading-snug line-clamp-2" style="color: var(--text-primary);">${escapeHtml(doc.title)}</div>
+                  <div class="text-[10px] mt-1" style="color: var(--text-muted);">${isActive ? 'Currently Reading' : 'Click to open'}</div>
+                </div>
+                <button type="button" data-delete-doc="${doc.id}" title="Delete document"
+                        class="text-xs px-1.5 py-0.5 rounded opacity-60 hover:opacity-100"
+                        style="color: var(--text-muted);">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        libList.querySelectorAll('[data-doc-id]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-delete-doc]')) return;
+            state.activeDocId = card.getAttribute('data-doc-id');
+            state.focusIndex = 0;
+            state.searchQuery = '';
+            document.getElementById('searchInput').value = '';
+            safeStorage.setItem(STORAGE_KEYS.ACTIVE_ID, state.activeDocId);
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            closeMobileSidebar();
+          });
+        });
+
+        libList.querySelectorAll('[data-delete-doc]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.getAttribute('data-delete-doc');
+            state.library = state.library.filter(d => d.id !== id);
+            if (state.activeDocId === id) {
+              state.activeDocId = state.library.length > 0 ? state.library[0].id : null;
+            }
+            saveLibrary();
+            if (state.activeDocId) safeStorage.setItem(STORAGE_KEYS.ACTIVE_ID, state.activeDocId);
+            else safeStorage.removeItem(STORAGE_KEYS.ACTIVE_ID);
+            renderAll();
+            showToast('Document deleted');
+          });
+        });
+      }
+
+      function renderRevisionDrawer() {
+        if (!state.parsedDoc) return;
+        const container = document.getElementById('revisionContent');
+        const { formulas, callouts, sections } = state.parsedDoc;
+        const bmkSections = sections.filter(s => isBookmarked(state.activeDocId, s.id));
+
+        let html = '';
+
+        if (bmkSections.length > 0) {
+          html += `<div>
+            <h3 class="text-xs font-bold uppercase tracking-wider mb-2.5" style="color: #D97706;">★ Bookmarked Slides (${bmkSections.length})</h3>
+            <div class="space-y-1.5">` + bmkSections.map(s => `
+              <button type="button" data-jump-sec="${s.id}" class="w-full text-left px-3 py-2 rounded-xl border text-xs transition-opacity hover:opacity-85"
+                      style="background-color: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);">
+                <span class="font-bold mr-1.5" style="color: var(--accent-secondary);">${escapeHtml(s.badge)}</span>
+                <span>${escapeHtml(s.title)}</span>
+              </button>
+            `).join('') + `</div></div>`;
+        }
+
+        html += `<div>
+          <h3 class="text-xs font-bold uppercase tracking-wider mb-2.5" style="color: var(--callout-tip-border);">✦ Key Takeaways &amp; Callouts (${callouts.length})</h3>`;
+        if (callouts.length === 0) {
+          html += `<p class="text-xs" style="color: var(--text-muted);">No callouts detected in this document.</p>`;
+        } else {
+          html += `<div class="space-y-2.5">` + callouts.map(c => `
+            <button type="button" data-jump-sec="${c.secId}" class="w-full text-left p-3 rounded-xl border text-xs leading-relaxed transition-opacity hover:opacity-85"
+                    style="background-color: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);">
+              <div class="text-[10px] font-bold mb-1" style="color: var(--accent-primary);">${escapeHtml(c.secBadge)} • ${escapeHtml(c.type)}</div>
+              <div>${c.html}</div>
+            </button>
+          `).join('') + `</div>`;
+        }
+        html += `</div>`;
+
+        html += `<div>
+          <h3 class="text-xs font-bold uppercase tracking-wider mb-2.5" style="color: var(--accent-primary);">∑ Formulas &amp; Equations (${formulas.length})</h3>`;
+        if (formulas.length === 0) {
+          html += `<p class="text-xs" style="color: var(--text-muted);">No formulas detected in this document.</p>`;
+        } else {
+          html += `<div class="flex flex-wrap gap-2">` + formulas.map(f => `
+            <button type="button" data-jump-sec="${f.secId}" title="Jump to ${escapeHtml(f.secBadge)}"
+                    class="inline-block px-2.5 py-1.5 rounded-lg border transition-opacity hover:opacity-80"
+                    style="border-color: var(--border-color); background: var(--bg-elevated);">${f.html}</button>
+          `).join('') + `</div>`;
+        }
+        html += `</div>`;
+
+        container.innerHTML = html;
+        container.querySelectorAll('[data-jump-sec]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const secId = btn.getAttribute('data-jump-sec');
+            document.getElementById('revisionDrawer').classList.add('hidden');
+            const secIdx = state.parsedDoc.sections.findIndex(s => s.id === secId);
+            if (state.viewMode === 'focus' && secIdx >= 0) {
+              state.focusIndex = secIdx;
+              renderBookBody();
+              renderTOC();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              const el = document.getElementById(secId);
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          });
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         7. FILE UPLOAD, DRAG & DROP, PASTE
+         ----------------------------------------------------------------------- */
+      function addDocument(title, content) {
+        const clean = String(content || '').trim();
+        if (!clean) return;
+        const firstLine = clean.split('\n').find(l => l.trim()) || 'Untitled Document';
+        const finalTitle = (title && title.trim()) || firstLine.replace(/^#\s+/, '').slice(0, 90);
+
+        const newDoc = {
+          id: 'doc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          title: finalTitle,
+          content: clean,
+          createdAt: Date.now()
+        };
+        state.library.unshift(newDoc);
+        state.activeDocId = newDoc.id;
+        state.focusIndex = 0;
+        saveLibrary();
+        safeStorage.setItem(STORAGE_KEYS.ACTIVE_ID, newDoc.id);
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`Opened: ${finalTitle}`);
+      }
+
+      function handleFiles(fileList) {
+        const files = Array.from(fileList || []).filter(f => /\.(txt|md|markdown|tex)$/i.test(f.name) || f.type === 'text/plain');
+        if (files.length === 0) {
+          showToast('Please upload .txt, .md, or .tex files');
+          return;
+        }
+        files.forEach((file) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const fallback = file.name.replace(/\.(txt|md|markdown|tex)$/i, '');
+            addDocument('', (e.target && e.target.result) || fallback);
+          };
+          reader.onerror = () => showToast(`Failed to read ${file.name}`);
+          reader.readAsText(file, 'UTF-8');
+        });
+      }
+
+      /* -----------------------------------------------------------------------
+         8. SETTINGS, SCROLL-SPY & HELPERS
+         ----------------------------------------------------------------------- */
+      function applySettings() {
+        document.documentElement.setAttribute('data-theme', state.settings.theme);
+        document.documentElement.setAttribute('data-font', state.settings.font);
+        document.documentElement.setAttribute('data-width', state.settings.width);
+        document.documentElement.style.setProperty('--reader-font-size', `${state.settings.fontSize}px`);
+        document.documentElement.style.setProperty('--reader-line-height', String(state.settings.lineHeight));
+        document.getElementById('fontSizeDisplay').textContent = `${state.settings.fontSize}px`;
+
+        const smBtn = document.getElementById('smartMathBtn');
+        if (state.settings.smartMath) {
+          smBtn.style.backgroundColor = 'var(--accent-soft)';
+          smBtn.style.borderColor = 'var(--accent-primary)';
+          smBtn.style.color = 'var(--accent-primary)';
+        } else {
+          smBtn.style.backgroundColor = 'var(--bg-elevated)';
+          smBtn.style.borderColor = 'var(--border-color)';
+          smBtn.style.color = 'var(--text-muted)';
+        }
+      }
+
+      function updateProgress() {
+        if (!state.parsedDoc) return;
+        const bar = document.getElementById('readingProgressBar');
+        const text = document.getElementById('toolbarProgressText');
+        if (state.viewMode === 'focus' && state.parsedDoc.sections.length > 0) {
+          const pct = Math.round(((state.focusIndex + 1) / state.parsedDoc.sections.length) * 100);
+          bar.style.width = `${pct}%`;
+          if (text) text.textContent = `Slide ${state.focusIndex + 1}/${state.parsedDoc.sections.length}`;
+          return;
+        }
+        const scrollTop = window.scrollY;
+        const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docHeight > 0 ? Math.min(100, Math.max(0, Math.round((scrollTop / docHeight) * 100))) : 100;
+        bar.style.width = `${pct}%`;
+        if (text) text.textContent = `${pct}% read`;
+
+        if (state.viewMode === 'scroll') {
+          let activeId = null;
+          for (const sec of state.parsedDoc.sections) {
+            const el = document.getElementById(sec.id);
+            if (el && el.getBoundingClientRect().top <= 130) activeId = sec.id;
+          }
+          document.querySelectorAll('.toc-item').forEach((btn) => {
+            const isAct = btn.getAttribute('data-toc-id') === activeId;
+            btn.style.backgroundColor = isAct ? 'var(--accent-soft)' : 'transparent';
+            btn.style.color = isAct ? 'var(--accent-primary)' : 'var(--text-secondary)';
+          });
+        }
+      }
+
+      function showToast(msg) {
+        const c = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg border transition-opacity';
+        el.style.backgroundColor = 'var(--bg-elevated)';
+        el.style.borderColor = 'var(--border-color)';
+        el.style.color = 'var(--text-primary)';
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 250);
+        }, 2500);
+      }
+
+      function openMobileSidebar() {
+        document.getElementById('leftSidebar').classList.remove('-translate-x-full');
+        document.getElementById('sidebarBackdrop').classList.remove('hidden');
+      }
+      function closeMobileSidebar() {
+        if (window.innerWidth < 1024) {
+          document.getElementById('leftSidebar').classList.add('-translate-x-full');
+          document.getElementById('sidebarBackdrop').classList.add('hidden');
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         9. EVENT BINDINGS & INIT
+         ----------------------------------------------------------------------- */
+      function bindEvents() {
+        document.getElementById('sidebarToggleBtn').addEventListener('click', () => {
+          const sb = document.getElementById('leftSidebar');
+          if (window.innerWidth < 1024) {
+            if (sb.classList.contains('-translate-x-full')) openMobileSidebar();
+            else closeMobileSidebar();
+          } else {
+            sb.classList.toggle('lg:hidden');
+          }
+        });
+        document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+
+        const tabContents = document.getElementById('tabContentsBtn');
+        const tabLibrary = document.getElementById('tabLibraryBtn');
+        const panelContents = document.getElementById('panelContents');
+        const panelLibrary = document.getElementById('panelLibrary');
+
+        tabContents.addEventListener('click', () => {
+          panelContents.classList.remove('hidden'); panelContents.classList.add('flex');
+          panelLibrary.classList.add('hidden'); panelLibrary.classList.remove('flex');
+          tabContents.style.borderColor = 'var(--accent-primary)'; tabContents.style.color = 'var(--accent-primary)';
+          tabLibrary.style.borderColor = 'transparent'; tabLibrary.style.color = 'var(--text-muted)';
+        });
+        tabLibrary.addEventListener('click', () => {
+          panelLibrary.classList.remove('hidden'); panelLibrary.classList.add('flex');
+          panelContents.classList.add('hidden'); panelContents.classList.remove('flex');
+          tabLibrary.style.borderColor = 'var(--accent-primary)'; tabLibrary.style.color = 'var(--accent-primary)';
+          tabContents.style.borderColor = 'transparent'; tabContents.style.color = 'var(--text-muted)';
+        });
+
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        searchInput.addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+          renderBookBody();
+          renderTOC();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+          searchInput.value = '';
+          state.searchQuery = '';
+          clearSearchBtn.classList.add('hidden');
+          renderBookBody();
+          renderTOC();
+        });
+        document.getElementById('prevMatchBtn').addEventListener('click', () => jumpToMatch(state.activeMatchIdx - 1));
+        document.getElementById('nextMatchBtn').addEventListener('click', () => jumpToMatch(state.activeMatchIdx + 1));
+
+        document.getElementById('filterBookmarksBtn').addEventListener('click', (e) => {
+          state.onlyBookmarks = !state.onlyBookmarks;
+          e.currentTarget.style.backgroundColor = state.onlyBookmarks ? 'var(--accent-soft)' : 'transparent';
+          e.currentTarget.style.color = state.onlyBookmarks ? 'var(--accent-primary)' : 'var(--text-secondary)';
+          renderTOC();
+        });
+
+        // Upload triggers
+        const fileInput = document.getElementById('fileInput');
+        ['uploadBtn', 'sidebarUploadBtn', 'deskUploadBtn'].forEach((id) => {
+          document.getElementById(id).addEventListener('click', () => fileInput.click());
+        });
+        document.getElementById('deskDropZone').addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          fileInput.click();
+        });
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files.length) handleFiles(e.target.files);
+          fileInput.value = '';
+        });
+
+        // Paste modal
+        const pasteModal = document.getElementById('pasteModal');
+        const openPaste = () => {
+          pasteModal.classList.remove('hidden');
+          document.getElementById('pasteTextArea').focus();
+        };
+        const closePaste = () => {
+          pasteModal.classList.add('hidden');
+          document.getElementById('pasteTitleInput').value = '';
+          document.getElementById('pasteTextArea').value = '';
+        };
+        ['pasteNoteBtn', 'sidebarPasteBtn', 'deskPasteBtn'].forEach((id) => {
+          document.getElementById(id).addEventListener('click', openPaste);
+        });
+        document.getElementById('closePasteModalBtn').addEventListener('click', closePaste);
+        document.getElementById('cancelPasteBtn').addEventListener('click', closePaste);
+        document.getElementById('savePasteBtn').addEventListener('click', () => {
+          const title = document.getElementById('pasteTitleInput').value;
+          const text = document.getElementById('pasteTextArea').value;
+          if (!text.trim()) { showToast('Please paste some text first'); return; }
+          addDocument(title, text);
+          closePaste();
+        });
+
+        // Smart Math Toggle
+        document.getElementById('smartMathBtn').addEventListener('click', () => {
+          state.settings.smartMath = !state.settings.smartMath;
+          applySettings();
+          saveSettings();
+          renderAll();
+          showToast(`Smart Math ${state.settings.smartMath ? 'ON' : 'OFF'}`);
+        });
+
+        // Focus Prev/Next & Keyboard
+        document.getElementById('prevSlideBtn').addEventListener('click', () => {
+          if (state.focusIndex > 0) {
+            state.focusIndex--;
+            renderBookBody(); renderTOC(); updateProgress();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+        document.getElementById('nextSlideBtn').addEventListener('click', () => {
+          if (state.parsedDoc && state.focusIndex < state.parsedDoc.sections.length - 1) {
+            state.focusIndex++;
+            renderBookBody(); renderTOC(); updateProgress();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (state.viewMode !== 'focus' || !state.parsedDoc) return;
+          if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+          if (e.key === 'ArrowRight') document.getElementById('nextSlideBtn').click();
+          if (e.key === 'ArrowLeft') document.getElementById('prevSlideBtn').click();
+        });
+
+        // Revision Drawer
+        const revDrawer = document.getElementById('revisionDrawer');
+        document.getElementById('revisionBtn').addEventListener('click', () => revDrawer.classList.remove('hidden'));
+        document.getElementById('closeRevisionBtn').addEventListener('click', () => revDrawer.classList.add('hidden'));
+        document.getElementById('revisionBackdrop').addEventListener('click', () => revDrawer.classList.add('hidden'));
+
+        // Appearance Popover
+        const appPopover = document.getElementById('appearancePopover');
+        document.getElementById('appearanceBtn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          appPopover.classList.toggle('hidden');
+        });
+        document.addEventListener('click', (e) => {
+          if (!appPopover.contains(e.target) && e.target.id !== 'appearanceBtn') appPopover.classList.add('hidden');
+        });
+
+        document.querySelectorAll('[data-set-theme]').forEach((b) => b.addEventListener('click', () => {
+          state.settings.theme = b.getAttribute('data-set-theme'); applySettings(); saveSettings();
+        }));
+        document.querySelectorAll('[data-set-font]').forEach((b) => b.addEventListener('click', () => {
+          state.settings.font = b.getAttribute('data-set-font'); applySettings(); saveSettings();
+        }));
+        document.querySelectorAll('[data-set-lh]').forEach((b) => b.addEventListener('click', () => {
+          state.settings.lineHeight = parseFloat(b.getAttribute('data-set-lh')); applySettings(); saveSettings();
+        }));
+        document.querySelectorAll('[data-set-mode]').forEach((b) => b.addEventListener('click', () => {
+          state.viewMode = b.getAttribute('data-set-mode');
+          renderBookBody(); renderTOC(); updateProgress();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showToast(state.viewMode === 'focus' ? 'Slide Focus Mode' : 'Book Scroll Mode');
+        }));
+        document.getElementById('fontDecBtn').addEventListener('click', () => {
+          state.settings.fontSize = Math.max(14.5, +(state.settings.fontSize - 1).toFixed(1)); applySettings(); saveSettings();
+        });
+        document.getElementById('fontIncBtn').addEventListener('click', () => {
+          state.settings.fontSize = Math.min(22.5, +(state.settings.fontSize + 1).toFixed(1)); applySettings(); saveSettings();
+        });
+
+        // Print
+        document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+        // Global Drag & Drop
+        const dropOverlay = document.getElementById('dropOverlay');
+        let dragDepth = 0;
+        window.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; dropOverlay.classList.remove('hidden'); });
+        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('dragleave', (e) => {
+          e.preventDefault(); dragDepth--;
+          if (dragDepth <= 0) { dragDepth = 0; dropOverlay.classList.add('hidden'); }
+        });
+        window.addEventListener('drop', (e) => {
+          e.preventDefault(); dragDepth = 0; dropOverlay.classList.add('hidden');
+          if (e.dataTransfer && e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+        });
+
+        window.addEventListener('scroll', updateProgress, { passive: true });
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        applySettings();
+        bindEvents();
+        renderAll();
+      });
+    })();
+  </script>
+</body>
+</html>
