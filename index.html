@@ -939,20 +939,25 @@
           .replace(/"/g, '&quot;');
       }
 
-      function renderKatexSafe(tex, displayMode) {
+      function renderKatexSafe(tex, displayMode, fallbackPlain) {
         let cleanTex = String(tex || '').trim();
         if (!cleanTex) return '';
-        // Normalize non-KaTeX LaTeX environments to KaTeX equivalents
+        // Normalize non-KaTeX environments & sanitize illegal math-only ops inside \text{...}
         cleanTex = cleanTex
           .replace(/\\begin\{multline\*?\}/g, '\\begin{gathered}')
           .replace(/\\end\{multline\*?\}/g, '\\end{gathered}')
           .replace(/\\begin\{eqnarray\*?\}/g, '\\begin{aligned}')
-          .replace(/\\end\{eqnarray\*?\}/g, '\\end{aligned}');
+          .replace(/\\end\{eqnarray\*?\}/g, '\\end{aligned}')
+          .replace(/\\text\{([^{}]*)\}/g, (_, inner) => {
+            const safeInner = inner.replace(/\\(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|sec|csc|log|ln|exp|lim|det|max|min|gcd|lcm|arg|deg|cdot|times|frac|sqrt)\b/g, '$1');
+            return `\\text{${safeInner}}`;
+          });
         if (typeof window.katex !== 'undefined') {
+          const isAuto = typeof fallbackPlain === 'string';
           try {
             const rendered = window.katex.renderToString(cleanTex, {
               displayMode: Boolean(displayMode),
-              throwOnError: false,
+              throwOnError: isAuto,
               strict: 'ignore',
               trust: false,
               macros: {
@@ -966,9 +971,12 @@
             });
             return displayMode ? `<div class="math-display">${rendered}</div>` : rendered;
           } catch (e) {
+            // For Smart Math auto-conversion, gracefully keep clean original text instead of raw red LaTeX
+            if (isAuto) return escapeHtml(fallbackPlain);
             return `<span>${escapeHtml(cleanTex)}</span>`;
           }
         }
+        if (typeof fallbackPlain === 'string') return escapeHtml(fallbackPlain);
         return displayMode
           ? `<div class="math-display"><span>${escapeHtml(cleanTex)}</span></div>`
           : `<span>${escapeHtml(cleanTex)}</span>`;
@@ -1087,10 +1095,12 @@
               let k = start - 1;
               while (k >= cursor && /[A-Za-z]/.test(input[k])) k--;
               const word = input.slice(k + 1, start);
-              if (word.length >= 4 && !/^(sin|cos|tan|cot|sec|csc|log|lim|sqrt|exp|Req|Rth|Vrms|Irms|vrms|Vmax|Imax|Fnet)$/i.test(word)) {
+              const preChar = k >= cursor ? input[k] : '';
+              const isCmdOrScript = preChar === '\\' || preChar === '_' || preChar === '^';
+              if (!isCmdOrScript && word.length >= 4 && !/^(sin|cos|tan|cot|sec|csc|log|lim|sqrt|exp|Req|Rth|Vrms|Irms|vrms|Vmax|Imax|Fnet)$/i.test(word)) {
                 break;
               }
-              start = k + 1;
+              start = preChar === '\\' ? k : k + 1;
               continue;
             }
             if (/[0-9 \t+\-*/=<>^_()\\{}|.]/.test(prev)) {
@@ -1139,7 +1149,9 @@
               }
               if (/[A-Za-z]/.test(ch)) {
                 const wM = input.slice(end).match(/^[A-Za-z]+/);
-                if (wM && wM[0].length >= 4 && !/^(sin|cos|tan|cot|sec|csc|log|lim|sqrt|exp|Req|Rth|Vrms|Irms|vrms|Vmax|Imax|Fnet)$/i.test(wM[0])) {
+                const preChar = end > m.index ? input[end - 1] : '';
+                const isScriptWord = preChar === '_' || preChar === '^';
+                if (wM && !isScriptWord && wM[0].length >= 4 && !/^(sin|cos|tan|cot|sec|csc|log|lim|sqrt|exp|Req|Rth|Vrms|Irms|vrms|Vmax|Imax|Fnet)$/i.test(wM[0])) {
                   break;
                 }
                 if (wM) { end += wM[0].length; continue; }
@@ -1148,7 +1160,7 @@
             }
             end++;
           }
-          while (end > m.index && /[ \t.,;:।]/.test(input[end - 1])) end--;
+          while (end > m.index && /[ \t.,;:।_^\\]/.test(input[end - 1])) end--;
 
           const expr = input.slice(start, end).trim();
           if (expr && braceD === 0 && parenD === 0 && brackD === 0) {
@@ -1255,8 +1267,8 @@
         if (state.settings.smartMath) {
           // Shield braced subscripts like R_{eq}, v_{rms} from Markdown emphasis
           text = text.replace(/([A-Za-zα-ωΑ-Ω])_(\{[^{}\n]+\})/g, (m) => hold(escapeHtml(m)));
-          // Shield tight math multiplication like R1*R2, q1*q2, (a+b)*(c+d) from Markdown *italic*
-          text = text.replace(/([0-9\)\]]|\b[A-Za-z][0-9]?)\*(?=[0-9\(\[]|[A-Za-z][0-9]?(?:[^A-Za-z*]|$))/g, '$1⋅');
+          // Shield tight math multiplication like R1*R2, Rs*I1, R_x*V_total, (a+b)*(c+d) from Markdown *italic*
+          text = text.replace(/([0-9\)\]]|\b[A-Za-z][A-Za-z0-9_]{0,6})\*(?=[0-9\(\[]|[A-Za-z][A-Za-z0-9_]{0,6}(?:[^A-Za-z0-9_*]|$))/g, '$1⋅');
           // Shield unspaced math inequalities like 0<x<1 or a<b from HTML/DOMPurify tag parsing
           text = text.replace(/([0-9\)\]]|\b[A-Za-z][0-9]?)<(?=[0-9\(\[-]|[A-Za-z][0-9]?(?:[^A-Za-z=>]|$))/g, '$1 < ');
         }
@@ -1489,39 +1501,108 @@
         'g'
       );
 
-      const SLASH_UNIT_LIST = [
-        'kg/m^3', 'kg/m³', 'g/cm^3', 'g/cm³', 'g/cc', 'mol/dm^3', 'mol/dm³', 'mol/L',
-        'g/mol', 'kg/mol', 'kJ/mol', 'J/mol', 'J/kg', 'cal/g', 'kcal/kg',
+      // Compositional SI/CGS Unit Grammar (handles ANY valid physical slash unit without hardcoding every combo)
+      const UNIT_NUM_ATOMS = [
+        'km', 'cm', 'mm', 'μm', 'nm', 'pm', 'dm', 'm', 'Å',
+        'cc', 'mL', 'dL', 'L',
+        'hr', 'min', 'ms', 'μs', 'ns', 'ps', 's', 'h', 'day',
+        'kg', 'mg', 'μg', 'g', 'mol', 'mmol', 'kmol',
+        'kN', 'mN', 'N', 'kJ', 'MJ', 'mJ', 'J', 'kW', 'MW', 'mW', 'W',
+        'kWh', 'Wh', 'eV', 'keV', 'MeV', 'GeV', 'cal', 'kcal',
+        'kPa', 'MPa', 'Pa', 'atm', 'bar', 'mmHg', 'torr',
+        'kA', 'mA', 'μA', 'nA', 'A',
+        'kV', 'mV', 'μV', 'V',
+        'mC', 'μC', 'nC', 'pC', 'C', 'c',
+        'kΩ', 'MΩ', 'mΩ', 'Ω',
+        'mF', 'μF', 'nF', 'pF', 'F',
+        'mH', 'μH', 'H',
+        'mT', 'μT', 'T', 'Wb', 'mWb',
+        'rad', 'deg', 'rev', 'kHz', 'MHz', 'GHz', 'Hz', 'K', '°C', '°F'
+      ].sort((a, b) => b.length - a.length);
+
+      const UNIT_DEN_ATOMS = [
+        'ms', 'μs', 'min', 'hr', 'day', 's', 'h',
+        'km', 'cm', 'mm', 'dm', 'm', 'mL', 'cc', 'L',
+        'kg', 'mg', 'g', 'kmol', 'mol',
+        'C', 'c', '°C', 'K', 'A', 'V', 'N', 'J', 'W', 'Ω'
+      ].sort((a, b) => b.length - a.length);
+
+      const escRe = u => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const UNIT_POW = '(?:\\^[+-]?[1-4]|[²³]|⁻¹)?';
+      const UNIT_NUM_ATOM_SRC = `(?:${UNIT_NUM_ATOMS.map(escRe).join('|')})${UNIT_POW}`;
+      const UNIT_DEN_ATOM_SRC = `(?:${UNIT_DEN_ATOMS.map(escRe).join('|')})${UNIT_POW}`;
+      const UNIT_NUM_SIDE_SRC = `${UNIT_NUM_ATOM_SRC}(?:[·⋅]${UNIT_NUM_ATOM_SRC})*`;
+      const UNIT_DEN_SIDE_SRC = `(?:${UNIT_DEN_ATOM_SRC}(?:[·⋅]${UNIT_DEN_ATOM_SRC})*|\\(${UNIT_DEN_ATOM_SRC}[·⋅]${UNIT_DEN_ATOM_SRC}\\))`;
+
+      // Any number + space + compositional SI slash unit (e.g. 2 c/s, 9.8 m/s^2, 4200 J/(kg·K), 5 kg·m/s, 200 μC/cm^2)
+      const NUM_SLASH_UNIT_RE = new RegExp(
+        `(^|[^A-Za-z0-9\\uE000\\uE001/])(\\d+(?:\\.\\d+)?)\\s+(${UNIT_NUM_SIDE_SRC}/${UNIT_DEN_SIDE_SRC})(?![A-Za-z0-9/])`,
+        'g'
+      );
+
+      // Unambiguous standalone slash units (even without a leading number, e.g. "একক হলো c/s বা C/s")
+      const SOLO_SLASH_UNIT_LIST = [
+        'kg/m^3', 'kg/m³', 'g/cm^3', 'g/cm³', 'g/cc', 'mol/dm^3', 'mol/dm³', 'mol/m^3', 'mol/m³', 'mol/L',
+        'g/mol', 'kg/mol', 'kJ/mol', 'J/mol', 'J/kg', 'cal/g', 'kcal/kg', 'g/L', 'mg/L', 'mg/mL',
         'm/s^2', 'm/s²', 'cm/s^2', 'cm/s²', 'rad/s^2', 'rad/s²',
         'km/hr', 'km/h', 'km/s', 'cm/s', 'mm/s', 'm/s', 'rad/s', 'rev/s', 'deg/s', 'Hz/s',
         'm^3/s', 'm³/s', 'cm^3/s', 'cm³/s', 'mL/s', 'L/min', 'L/s',
         'mC/s', 'μC/s', 'C/s', 'c/s',
-        'J/s', 'J/C', 'J/K',
-        'W/m^2', 'W/m²', 'Wb/m^2', 'Wb/m²',
+        'J/s', 'J/C', 'J/K', 'J/(kg·K)', 'W/m·K',
+        'W/m^2', 'W/m²', 'Wb/m^2', 'Wb/m²', 'Wb/s',
         'N/m^2', 'N/m²', 'N/kg', 'N/m', 'N/C',
-        'kV/m', 'mV/m', 'V/cm', 'V/m',
-        'A/m^2', 'A/m²', 'A/m',
-        'C/m^2', 'C/m²', 'C/m^3', 'C/m³',
+        'kV/m', 'mV/m', 'V/cm', 'V/m', 'V/s',
+        'A/m^2', 'A/m²', 'A/m', 'A/s',
+        'C/m^2', 'C/m²', 'C/m^3', 'C/m³', 'C/m',
         'kΩ/m', 'Ω/cm', 'Ω/m'
       ];
 
-      const SLASH_UNIT_ALT = SLASH_UNIT_LIST
+      const SOLO_SLASH_UNIT_ALT = SOLO_SLASH_UNIT_LIST
         .slice()
         .sort((a, b) => b.length - a.length)
-        .map(u => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .map(escRe)
         .join('|');
 
-      const NUM_SLASH_UNIT_RE = new RegExp(
-        `(^|[^A-Za-z0-9\\uE000\\uE001/])(\\d+(?:\\.\\d+)?)\\s+(${SLASH_UNIT_ALT})(?![A-Za-z0-9/])`,
-        'g'
-      );
-
       const SOLO_SLASH_UNIT_RE = new RegExp(
-        `(^|[^A-Za-z0-9\\uE000\\uE001/])(${SLASH_UNIT_ALT})(?![A-Za-z0-9/])`,
+        `(^|[^A-Za-z0-9\\uE000\\uE001/])(${SOLO_SLASH_UNIT_ALT})(?![A-Za-z0-9/])`,
         'g'
       );
 
-      const NUM_SIMPLE_UNIT_RE = /(\d+(?:\.\d+)?)\s+(kWh|MeV|GeV|eV|kHz|MHz|GHz|Hz|kPa|Pa|atm|mol|cal|kcal|mA|μA|kV|mV|kΩ|MΩ|mΩ|μF|nF|pF|mH|μH|mT|kJ|MJ|kW|MW|cm|mm|km|kg|mg|ms|ns|μs|mL)\b/g;
+      const SPACED_SIMPLE_UNITS = [
+        'kWh', 'Wh', 'MeV', 'GeV', 'keV', 'eV',
+        'GHz', 'MHz', 'kHz', 'Hz',
+        'MPa', 'kPa', 'Pa', 'atm', 'bar', 'mmHg', 'torr',
+        'kcal', 'cal', 'kmol', 'mmol', 'mol',
+        'kA', 'mA', 'μA', 'nA', 'A',
+        'kV', 'mV', 'μV', 'V',
+        'mC', 'μC', 'nC', 'pC', 'C',
+        'MΩ', 'kΩ', 'mΩ', 'Ω',
+        'mF', 'μF', 'nF', 'pF', 'F',
+        'mH', 'μH', 'H',
+        'mT', 'μT', 'T', 'mWb', 'Wb',
+        'MJ', 'kJ', 'mJ', 'J',
+        'MW', 'kW', 'mW', 'W',
+        'kN', 'mN', 'N',
+        'km', 'cm', 'mm', 'μm', 'nm', 'pm', 'dm', 'm', 'Å',
+        'kg', 'mg', 'μg', 'gm', 'g',
+        'sec', 'min', 'hr', 'ms', 'μs', 'ns', 'ps', 's', 'h',
+        'mL', 'dL', 'cc', 'L',
+        'rad', 'deg', 'rev', 'K', 'cd', 'lm', 'lx', 'dB'
+      ];
+
+      // Attached units (no space: 1C, 20A, 6.83A, 70V, 4Ω, 2sec, 10cm, 5kg, 50mA).
+      // Excludes single lowercase letters (s, m, g, h) when attached so 2s, 2m, 2g stay algebraic!
+      const ATTACHED_SIMPLE_UNITS = SPACED_SIMPLE_UNITS.filter(u => !/^[smgh]$/.test(u));
+
+      const NUM_SIMPLE_UNIT_RE = new RegExp(
+        `(^|[^A-Za-z0-9\\uE000\\uE001.])(\\d+(?:\\.\\d+)?)\\s+(${SPACED_SIMPLE_UNITS.map(escRe).join('|')})(?![A-Za-z0-9_]|\\s*\\()`,
+        'g'
+      );
+
+      const NUM_ATTACHED_UNIT_RE = new RegExp(
+        `(^|[^A-Za-z0-9\\uE000\\uE001.])(\\d+(?:\\.\\d+)?)(${ATTACHED_SIMPLE_UNITS.map(escRe).join('|')})(?![A-Za-z0-9_]|\\s*\\()`,
+        'g'
+      );
 
       function formatUnitLatex(unitStr) {
         const normalized = String(unitStr || '')
@@ -1533,10 +1614,12 @@
         return parts.map((p) => {
           if (!p) return '';
           if (p[0] === '^') return `^{${p.slice(1)}}`;
-          return p.split(/([μΩ])/g).map((seg) => {
+          return p.split(/([μΩ·⋅°])/g).map((seg) => {
             if (!seg) return '';
             if (seg === 'μ') return '\\mu ';
             if (seg === 'Ω') return '\\Omega ';
+            if (seg === '·' || seg === '⋅') return '\\cdot ';
+            if (seg === '°') return '^{\\circ}';
             return `\\text{${seg}}`;
           }).join('');
         }).join('');
@@ -1560,21 +1643,50 @@
         'kg', 'mg', 'ms', 'ns', 'mL', 'rad', 'kJ', 'MJ', 'kW', 'MW', 'mH', 'nF', 'pF', 'mT'
       ]);
 
-      const PROSE_STOP_WORDS = new Set([
+      // Case-aware prose classification:
+      // Mixed-case lower->UPPER tokens (e.g. mE, nE, mR, mnE, nRT, qvB, vS, aT, dI) NEVER occur in English prose!
+      const LOWERCASE_PROSE_WORDS = new Set([
         'is', 'in', 'to', 'of', 'or', 'on', 'by', 'if', 'as', 'an', 'am', 'be', 'do', 'go', 'he',
-        'it', 'me', 'my', 'no', 'so', 'up', 'us', 'we', 'ok', 'vs', 'hi', 'oh', 'at',
+        'it', 'me', 'my', 'no', 'so', 'up', 'us', 'we', 'ok', 'vs', 'hi', 'oh', 'at', 'pm',
         'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her', 'was',
         'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'its', 'let', 'may',
         'new', 'now', 'old', 'see', 'two', 'way', 'who', 'did', 'end', 'far', 'few', 'got',
         'own', 'put', 'run', 'say', 'she', 'too', 'use', 'any', 'big', 'off', 'per', 'pre',
-        'pro', 'sub', 'via', 'yes', 'etc', 'eg', 'ie', 'hsc', 'ssc', 'ict', 'mcq', 'pdf',
-        'cpu', 'ram', 'rom', 'led', 'lcd', 'url', 'api', 'css', 'dna', 'rna', 'atp', 'usa',
-        'fps', 'cgs', 'same', 'then', 'when', 'here', 'where', 'with', 'from', 'into',
-        'that', 'this', 'have', 'will', 'more', 'less', 'only', 'also', 'just', 'very',
-        'like', 'such', 'than', 'them', 'they', 'were', 'what', 'your', 'each', 'some',
-        'time', 'line', 'note', 'part', 'step', 'rule', 'case', 'type', 'unit', 'form',
-        'both', 'zero', 'plus', 'minus', 'times', 'over', 'equal', 'equals', 'true', 'false'
+        'pro', 'sub', 'via', 'yes', 'etc', 'eg', 'ie', 'same', 'then', 'when', 'here', 'where',
+        'with', 'from', 'into', 'that', 'this', 'have', 'will', 'more', 'less', 'only', 'also',
+        'just', 'very', 'like', 'such', 'than', 'them', 'they', 'were', 'what', 'your', 'each',
+        'some', 'time', 'line', 'note', 'part', 'step', 'rule', 'case', 'type', 'unit', 'form',
+        'both', 'zero', 'plus', 'minus', 'times', 'over', 'equal', 'equals', 'true', 'false',
+        'sec', 'min', 'car', 'bus', 'man', 'men', 'box', 'row', 'col', 'set', 'sum', 'avg'
       ]);
+
+      const NON_MATH_ACRONYMS = new Set([
+        'HSC', 'SSC', 'ICT', 'MCQ', 'PDF', 'CPU', 'RAM', 'ROM', 'LED', 'LCD', 'URL', 'API', 'CSS',
+        'HTML', 'DNA', 'RNA', 'ATP', 'USA', 'FPS', 'CGS', 'SI', 'AC', 'DC', 'VDR', 'CDR', 'KVL', 'KCL',
+        'HW', 'CW', 'IO', 'NA', 'OK', 'AM', 'PM', 'VS', 'EG', 'IE', 'ETC', 'OR', 'AND', 'NOT', 'IF',
+        'IS', 'IN', 'TO', 'OF', 'ON', 'BY', 'AS', 'AN', 'BE', 'DO', 'GO', 'HE', 'IT', 'ME', 'MY', 'NO',
+        'SO', 'UP', 'US', 'WE', 'THE', 'FOR', 'ARE', 'BUT', 'YES', 'ALL', 'ONE', 'TWO'
+      ]);
+
+      function isMixedCaseMathToken(word) {
+        return /[a-z][A-Z]/.test(word);
+      }
+
+      function isProseStopWord(word) {
+        if (!word) return true;
+        if (KNOWN_MATH_IDENTIFIERS.has(word) || MATH_FUNC_WORDS.has(word.toLowerCase())) return false;
+        // lower-then-UPPER (mE, nE, mR, mnE, nRT, qvB, vS, aT, dO) is NEVER a prose stop word!
+        if (isMixedCaseMathToken(word) && word.length <= 5) return false;
+        // Explicit uppercase non-math acronyms (AC, DC, VDR, CDR, HSC, HW)
+        if (/^[A-Z]+$/.test(word) && NON_MATH_ACRONYMS.has(word)) return true;
+        // Pure lowercase or Title-Case English stop word (me, Me, by, By, at, At, in, In, the, The, yes, Yes)
+        if ((/^[a-z]+$/.test(word) || /^[A-Z][a-z]+$/.test(word)) && LOWERCASE_PROSE_WORDS.has(word.toLowerCase())) {
+          return true;
+        }
+        // 4+ letter alphabetic word not in known identifiers/functions is prose
+        if (word.length >= 4) return true;
+        return false;
+      }
 
       const MATH_CHAR_RE = /[0-9.+*\-/^_=!%|'°<>α-ωΑ-ΩΔΩ∫∑∏√∛∂∇∞±∓×·⋅÷≠≈≡∝≤≥⇔⇒↔→←∥⊥∈∉⊂⊃⊆⊇∪∩∀∃∴∵ℝℕℤℚℂ⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ\\]/;
 
@@ -1893,6 +2005,9 @@
           return `\uE002TXT${id}\uE003`;
         };
 
+        // 0. Shield any pre-existing \text{...} or \mathrm{...} so later regexes never corrupt them
+        s = s.replace(/\\(?:text|mathrm|operatorname)\{[^{}]+\}/g, m => holdText(m));
+
         // 1. Bengali word fractions & remaining Bengali words
         s = s.replace(/([\u0980-\u09FF][\u0980-\u09FF\s]*?)\s*\/\s*([\u0980-\u09FF][\u0980-\u09FF\s]*?)(?=\s*(?:=|≠|∝|→|$|[।,;]))/g,
           (_, num, den) => holdText(`\\frac{\\text{${num.trim()}}}{\\text{${den.trim()}}}`)
@@ -1914,9 +2029,10 @@
           }
         );
 
-        // 3b. Numbers with slash units (2 c/s, 3 C/s, 9.8 m/s^2, 36 km/h) or simple SI units (1 kWh)
+        // 3b. Numbers with slash units (2 c/s, 9.8 m/s^2) or SI units (2 sec, 1C, 70V, 1Ω, 1 kWh)
         s = s.replace(NUM_SLASH_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
-        s = s.replace(NUM_SIMPLE_UNIT_RE, (_, num, unit) => num + holdText(`\\,${formatUnitLatex(unit)}`));
+        s = s.replace(NUM_SIMPLE_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
+        s = s.replace(NUM_ATTACHED_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
 
         // 4. Limits: lim(x -> 0) -> \lim_{x \to 0}
         s = replaceFuncParens(s, '(?:^|[^\\\\A-Za-z])lim\\s*\\(', (m, inner) => {
@@ -1944,14 +2060,23 @@
 
         s = replaceBalancedScriptGroup(s, '_');
         s = s.replace(/_([A-Za-z0-9]+)/g, (_, sub) => {
-          return TEXT_SUBSCRIPT_WORDS.has(sub.toLowerCase()) ? `_{\\text{${sub}}}` : `_{${sub}}`;
+          if (TEXT_SUBSCRIPT_WORDS.has(sub.toLowerCase()) || /^[A-Za-z]{3,}$/.test(sub)) {
+            return `_{${holdText(`\\text{${sub}}`)}}`;
+          }
+          return `_{${sub}}`;
         });
 
         // Named physics/chemistry subscripted variables (Rs, Rp, Req, Vrms, Ek, XL, XC, etc.)
-        s = s.replace(NAMED_SUBSCRIPT_RE, (_, pre, name) => pre + NAMED_SUBSCRIPT_MAP[name]);
+        s = s.replace(NAMED_SUBSCRIPT_RE, (_, pre, name) => {
+          const mapped = NAMED_SUBSCRIPT_MAP[name].replace(/\\text\{[^{}]+\}/g, m => holdText(m));
+          return pre + mapped;
+        });
 
         // Single-letter or Greek + 1-2 digits subscript: R1 -> R_{1}, q2 -> q_{2}, ε0 -> ε_{0}
         s = s.replace(/(^|[^\\A-Za-z0-9_])([A-Za-zθλμωφεσρ])([0-9]{1,2})(?![A-Za-z0-9_])/g, '$1$2_{$3}');
+
+        // Shield any remaining \text{...} before Step 7 so max/min/sin/exp/lim/deg inside \text{} are NEVER escaped
+        s = s.replace(/\\text\{[^{}]+\}/g, m => holdText(m));
 
         // 7. Standard math functions (avoid double-escaping existing \sin)
         s = s.replace(/(^|[^\\A-Za-z])(arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|sec|csc|log|ln|exp|lim|det|max|min|gcd|lcm|arg|deg)\b/g, '$1\\$2');
@@ -2009,25 +2134,33 @@
         // 13. Auto-size parentheses around tall fractions, integrals, and sums
         s = upgradeTallParens(s);
 
+        // 13b. Guard against accidental double subscript/superscript (e.g. a_{1}_{2} or x^{2}^{3})
+        s = s.replace(/_\{([^{}]+)\}_\{([^{}]+)\}/g, '_{$1,$2}');
+        s = s.replace(/\^\{([^{}]+)\}\^\{([^{}]+)\}/g, '^{($1)($2)}');
+
         // 14. Restore protected \text{...} segments
         s = s.replace(/\uE002TXT(\d+)\uE003/g, (_, idx) => textHolders[Number(idx)] || '');
 
-        return s.replace(/\s{2,}/g, ' ').trim();
+        return s.replace(/[_^]+$/g, '').replace(/\s{2,}/g, ' ').trim();
       }
 
       function isAllowedMathWord(word, attachedToMath, afterMathOp) {
         if (KNOWN_MATH_IDENTIFIERS.has(word) || MATH_FUNC_WORDS.has(word.toLowerCase())) {
           return true;
         }
-        if (word.length >= 4) return false;
-        const wl = word.toLowerCase();
-        if (PROSE_STOP_WORDS.has(wl)) {
-          // Allow 2-letter products directly attached to digits/exponents (e.g., 2as, at^2) or "at" after + / -
-          if (word.length <= 2 && attachedToMath) return true;
-          if (wl === 'at' && afterMathOp) return true;
-          return false;
+        if (isMixedCaseMathToken(word) && word.length <= 5) {
+          return true;
         }
-        return true;
+        if (!isProseStopWord(word)) {
+          return true;
+        }
+        // Allow lowercase 2-letter physics products directly attached to digits/exponents/ops (e.g. 2as, at^2, u + at)
+        const wl = word.toLowerCase();
+        if (/^[a-z]{2}$/.test(word)) {
+          if (attachedToMath) return true;
+          if (wl === 'at' && afterMathOp) return true;
+        }
+        return false;
       }
 
       /**
@@ -2086,13 +2219,14 @@
             const word = str.slice(wStart, wEnd);
             const afterCh = str[wEnd] || '';
             const beforeCh = wStart > minPos ? str[wStart - 1] : '';
+            const isScriptWord = beforeCh === '_' || beforeCh === '^';
             const attached = /[\^_0-9]/.test(afterCh) || /[\^_\\0-9]/.test(beforeCh);
             const nextToken = str.slice(wEnd, opStart).trimStart();
             const afterOp = /^[+\-*/⋅×]/.test(nextToken);
 
-            if (!isAllowedMathWord(word, attached, afterOp)) break;
+            if (!isScriptWord && !isAllowedMathWord(word, attached, afterOp)) break;
             // Stop on standalone prose word separated by space from another word (e.g. "if x = 2")
-            if (PROSE_STOP_WORDS.has(word.toLowerCase()) && !attached && str[wEnd] === ' ') break;
+            if (isProseStopWord(word) && !attached && str[wEnd] === ' ') break;
             if (depthP === 0 && depthB === 0 && depthC === 0) lastGood = wStart;
             continue;
           }
@@ -2186,10 +2320,11 @@
             const beforeCh = wStart > 0 ? str[wStart - 1] : '';
             const beforeTrim = str.slice(opEnd, wStart).trimEnd();
             const beforeOpCh = beforeTrim ? beforeTrim[beforeTrim.length - 1] : '';
+            const isScriptWord = beforeCh === '_' || beforeCh === '^';
             const attached = /[\^_0-9]/.test(afterCh) || /[\^_\\0-9]/.test(beforeCh);
             const afterOp = /[+\-*/⋅×=≠≈≡∝≤≥<>]/.test(beforeOpCh);
 
-            if (!isAllowedMathWord(word, attached, afterOp)) break;
+            if (!isScriptWord && !isAllowedMathWord(word, attached, afterOp)) break;
             if (depthP === 0 && depthB === 0 && depthC === 0) lastGood = i;
             continue;
           }
@@ -2203,7 +2338,7 @@
           break;
         }
 
-        while (lastGood > opEnd && /[ \t.,;:।]/.test(str[lastGood - 1])) lastGood--;
+        while (lastGood > opEnd && /[ \t.,;:।_^\\+\-*/⋅×]/.test(str[lastGood - 1])) lastGood--;
         return lastGood;
       }
 
@@ -2220,9 +2355,10 @@
           return `${SENTINEL_START}${id}${SENTINEL_END}`;
         };
 
-        const holdTex = (tex, recordFormula) => {
-          const html = renderKatexSafe(tex, false);
-          if (recordFormula && revisionCollector) {
+        const holdTex = (tex, recordFormula, fallbackPlain) => {
+          const html = renderKatexSafe(tex, false, fallbackPlain);
+          const renderedAsMath = html.indexOf('katex') !== -1;
+          if (recordFormula && renderedAsMath && revisionCollector) {
             revisionCollector.formulas.push({ html, secId: sectionMeta.id, secBadge: sectionMeta.badge });
           }
           const id = localTokens.length;
@@ -2267,7 +2403,7 @@
               out += s.slice(cursor, lhsStart);
               const tex = plainMathToLatex(candidate);
               const isFormula = candidate.length >= 4 && !/^[tqvxyz]\s*=\s*\d+$/.test(candidate);
-              out += holdTex(tex, isFormula);
+              out += holdTex(tex, isFormula, candidate);
               cursor = rhsEnd;
               relOpRe.lastIndex = rhsEnd;
               continue;
@@ -2278,47 +2414,124 @@
         out += s.slice(cursor);
         s = out;
 
-        // 3. Standalone Parenthesized Math Expressions with exponents or fractions
-        // e.g. (R1^-1 + R2^-1 + R3^-1)^-1, (a + b)^2, (R1 * R2) / (R1 + R2), (1/R1 + 1/R2)^-1
-        s = s.replace(/\(([^()\u0980-\u09FF\uE000\uE001]{2,80})\)(?:\s*\^\s*(?:\([^)]+\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|\s*\/\s*\(([^()\u0980-\u09FF\uE000\uE001]{2,60})\))/g, (match, inner) => {
-          if (/[+\-*/^_⋅×]|R[0-9sp]|V[0-9AB]/.test(inner) && !/\b[A-Za-z]{5,}\b/.test(inner)) {
-            return holdTex(plainMathToLatex(match), true);
+        // 2b. Standalone Scientific Notation & Balanced Exponents/Subscripts BEFORE Parenthesized Math
+        // Fixes e^(-3t), 10^(-19), x^(n+1), (a+b)^2, a_(n-1), R1^-1, R₁⁻¹ so (-3t) is NEVER split from e^!
+        s = s.replace(/([+-]?\d+(?:\.\d+)?\s*[xX×]\s*10\^(?:\([^)]+\)|[+-]?\d+)(?:\s+[A-Za-zΩμ]+(?:\/[A-Za-z0-9^+-²³]+)?)?)/g, (match) => {
+          return holdTex(plainMathToLatex(match), false, match);
+        });
+        {
+          let expOut = '';
+          let ei = 0;
+          while (ei < s.length) {
+            const ch = s[ei];
+            if ((ch === '^' || ch === '_') && ei > 0 && s[ei + 1] === '(') {
+              // Scan base backward across word/digits/Greek or balanced (...)
+              let bStart = ei - 1;
+              if (s[bStart] === ')') {
+                let d = 0;
+                while (bStart >= 0) {
+                  if (s[bStart] === ')') d++;
+                  else if (s[bStart] === '(') {
+                    d--;
+                    if (d === 0) break;
+                  }
+                  bStart--;
+                }
+              } else {
+                while (bStart >= 0 && /[A-Za-z0-9Ωα-ωΑ-Ω_]/.test(s[bStart])) bStart--;
+                bStart++;
+              }
+              const closeIdx = findMatchingBracket(s, ei + 1, '(', ')');
+              if (bStart >= 0 && bStart < ei && closeIdx !== -1) {
+                const rawScript = s.slice(bStart, closeIdx + 1);
+                expOut = expOut.slice(0, expOut.length - (ei - bStart));
+                expOut += holdTex(plainMathToLatex(rawScript), false, rawScript);
+                ei = closeIdx + 1;
+                continue;
+              }
+            }
+            expOut += ch;
+            ei++;
           }
-          return match;
+          s = expOut;
+        }
+        s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])((?:[A-Za-z0-9Ωα-ωΑ-Ω]+(?:_[A-Za-z0-9]+)?|m\/s)(?:\^[+-]?[A-Za-z0-9]+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉]+[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]*))(?![A-Za-z0-9])/g, (_, pre, match) => {
+          return pre + holdTex(plainMathToLatex(match), false, match);
         });
 
-        // 3b. Parenthesized Math Expressions Containing Radicals: (1+√3), (1+√5)/2, (2 - √3)^2, (1 + √(x+1))
+        // 3. Balanced Outer-First Parenthesized Math Expressions
+        // Handles: (mR + nr), ( (√a - √b)^2 + 2√a√b ), (a + b)^2, (1+√3), (1+√5)/2, (R1*R2)/(R1+R2), (R1^-1 + R2^-1)^-1
+        const isPureMathParen = (rawInner) => {
+          const t = rawInner.trim();
+          if (t.length < 2 || t.length > 120) return false;
+          if (/[\u0980-\u09FF\uE000\uE001:;?!"`]/.test(t)) return false;
+          if (!/[+\-*/^_⋅×÷±∓√∛∫∑∏∂∇Δ∥⊥⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ₀₁₂₃₄₅₆₇₈₉]/.test(t)) return false;
+          // Reject hyphenated English words like (e-mail), (step-by-step), (co-op)
+          if (/\b[a-z]{2,}-[a-z]{2,}\b/.test(t)) return false;
+          if (t.includes(',') && !/[+\-*/^=√∛]/.test(t)) return false;
+          // Check every ASCII word (ignoring words attached after _, ^, or \)
+          const wordRe = /[A-Za-z]+/g;
+          let wm;
+          while ((wm = wordRe.exec(t)) !== null) {
+            const w = wm[0];
+            const pre = wm.index > 0 ? t[wm.index - 1] : '';
+            if (pre === '_' || pre === '^' || pre === '\\') continue;
+            const nxt = t[wm.index + w.length] || '';
+            const bTrim = t.slice(0, wm.index).trimEnd();
+            const bCh = bTrim ? bTrim[bTrim.length - 1] : '';
+            const attached = /[0-9^_]/.test(pre) || /[0-9^_]/.test(nxt);
+            const afterOp = /[+\-*/⋅×]/.test(bCh);
+            if (!isAllowedMathWord(w, attached, afterOp)) return false;
+          }
+          return true;
+        };
+
         {
-          let radOut = '';
-          let ri = 0;
-          while (ri < s.length) {
-            if (s[ri] === '(') {
-              const closeIdx = findMatchingBracket(s, ri, '(', ')');
+          let pOut = '';
+          let pi = 0;
+          while (pi < s.length) {
+            if (s[pi] === '(') {
+              // Skip if preceded by '^', '_', or a math function name (e.g. e^(-3t), sin(x), sqrt(x))
+              const prevNonSpace = s.slice(0, pi).trimEnd().slice(-1);
+              if (prevNonSpace === '^' || prevNonSpace === '_') {
+                pOut += s[pi];
+                pi++;
+                continue;
+              }
+              const beforeFn = s.slice(Math.max(0, pi - 12), pi);
+              if (/(?:sqrt|cbrt|arcsin|arccos|arctan|sinh|cosh|tanh|sin|cos|tan|cot|sec|csc|log10|log2|log|ln)(?:\^[0-9]+|[²³])?\s*$/i.test(beforeFn)) {
+                pOut += s[pi];
+                pi++;
+                continue;
+              }
+              const closeIdx = findMatchingBracket(s, pi, '(', ')');
               if (closeIdx !== -1) {
-                const inner = s.slice(ri + 1, closeIdx);
-                if ((/[√∛]|\b(?:sqrt|cbrt)\s*\(/i.test(inner)) && !/[\u0980-\u09FF\uE000\uE001]/.test(inner)) {
-                  const longWords = inner.match(/[A-Za-z]{4,}/g) || [];
-                  const allMathWords = longWords.every(w => MATH_FUNC_WORDS.has(w.toLowerCase()) || KNOWN_MATH_IDENTIFIERS.has(w));
-                  if (allMathWords) {
-                    let end = closeIdx + 1;
-                    const tailM = s.slice(end).match(/^(?:\s*\^\s*(?:\([^)]+\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|\s*\/\s*(?:\([^()\u0980-\u09FF]+\)|[√∛]?\s*[A-Za-z0-9]+(?:\^[+-]?[0-9]+)?))/);
-                    if (tailM) end += tailM[0].length;
-                    radOut += holdTex(plainMathToLatex(s.slice(ri, end)), false);
-                    ri = end;
-                    continue;
+                const inner = s.slice(pi + 1, closeIdx);
+                if (isPureMathParen(inner)) {
+                  let end = closeIdx + 1;
+                  const tailM = s.slice(end).match(/^(?:\s*\^\s*(?:\([^)]+\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|\s*\/\s*(?:\([^()\u0980-\u09FF]+\)|[√∛]?\s*[A-Za-z0-9α-ωΑ-Ω]+(?:\^[+-]?[0-9]+)?))/);
+                  if (tailM) {
+                    end += tailM[0].length;
+                    const fullChunk = s.slice(pi, end);
+                    pOut += holdTex(plainMathToLatex(fullChunk), true, fullChunk);
+                  } else {
+                    const trimmed = inner.trim();
+                    pOut += '(' + holdTex(plainMathToLatex(trimmed), false, trimmed) + ')';
                   }
+                  pi = end;
+                  continue;
                 }
               }
             }
-            radOut += s[ri];
-            ri++;
+            pOut += s[pi];
+            pi++;
           }
-          s = radOut;
+          s = pOut;
         }
 
         // 4. Standalone Scientific Notation: +1.6 x 10^-19 C, 3.6 × 10^6 J
-        s = s.replace(/([+-]?\d+(?:\.\d+)?\s*[xX×]\s*10\^(?:\([^)]+\)|[+-]?\d+)(?:\s+[A-Za-zΩ]+(?:\/[A-Za-z0-9^+-]+)?)?)/g, (match) => {
-          return holdTex(plainMathToLatex(match), false);
+        s = s.replace(/([+-]?\d+(?:\.\d+)?\s*[xX×]\s*10\^(?:\([^)]+\)|[+-]?\d+)(?:\s+[A-Za-zΩμ]+(?:\/[A-Za-z0-9^+-²³]+)?)?)/g, (match) => {
+          return holdTex(plainMathToLatex(match), false, match);
         });
 
         // 5. Standalone Roots, Integrals, Trig/Log Calls: sqrt(...), √(...), ∫I dt, sin^2(θ), log10(x)
@@ -2327,13 +2540,14 @@
           const pre = /^[A-Za-z√∛]/.test(full) ? '' : full[0];
           const fnPart = pre ? full.slice(1) : full;
           if (/[\u0980-\u09FF]/.test(inner)) return `${full}${inner})`;
-          return pre + holdTex(plainMathToLatex(`${fnPart}${inner})`), false);
+          const rawExpr = `${fnPart}${inner})`;
+          return pre + holdTex(plainMathToLatex(rawExpr), false, rawExpr);
         });
         s = s.replace(/(∫\s*[A-Za-z0-9ΔΩ^_{}]*\s*d[A-Za-zθ])/g, (match) => {
-          return holdTex(plainMathToLatex(match), false);
+          return holdTex(plainMathToLatex(match), false, match);
         });
 
-        // 5b. Standalone Radical Expressions: 1+√3, 2√5, 1/√2, √3/2, Imax/√2, √3, √3.5, √x, ∛8
+        // 5b. Standalone Radical Expressions (including adjacent radicals like 2√a√b, √2√3, 1+√3, 1/√2, √3/2, Imax/√2, √3.5, ∛8)
         {
           const radAtom = '(?:[√∛]\\s*(?:\\([^()\\u0980-\\u09FF\\uE000\\uE001]+\\)|\\d+(?:\\.\\d+)?|[A-Za-zα-ωΑ-Ω][A-Za-z0-9α-ωΑ-Ω]*(?:_[A-Za-z0-9{}]+)?))';
           const radVal = '(?:Req|Vmax|Imax|Vrms|Irms|\\d+(?:\\.\\d+)?|[A-Za-z](?:[0-9]|_[A-Za-z0-9]+)?)';
@@ -2342,60 +2556,98 @@
             `((?:${radVal}\\s*[+\\-±*/⋅×]\\s*)?` +
             `(?:\\d+(?:\\.\\d+)?\\s*)?${radAtom}` +
             `(?:\\s*(?:\\^(?:\\([^)]+\\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+))?` +
-            `(?:\\s*[*/⋅×]\\s*(?:\\d+(?:\\.\\d+)?\\s*)?(?:${radAtom}|${radVal}(?:\\^[+-]?[0-9]+)?))*` +
+            `(?:\\s*(?:[*/⋅×]\\s*(?:\\d+(?:\\.\\d+)?\\s*)?(?:${radAtom}|${radVal}(?:\\^[+-]?[0-9]+)?)|${radAtom}))*` +
             `(?:\\s*[+\\-±]\\s*(?:\\d+(?:\\.\\d+)?\\s*)?${radAtom})*)` +
             `(?![A-Za-z0-9])`,
             'g'
           );
-          s = s.replace(radExprRe, (_, pre, match) => pre + holdTex(plainMathToLatex(match.trim()), false));
+          s = s.replace(radExprRe, (_, pre, match) => pre + holdTex(plainMathToLatex(match.trim()), false, match.trim()));
         }
 
-        // 5c. Physical Slash Units (keep '/' inline upright, NEVER stacked as a fraction!)
-        // e.g. 2 c/s, 3 C/s, 9.8 m/s^2, 36 km/h, 1000 kg/m^3, standalone c/s, C/s, m/s, J/C, N/C, V/m
+        // 5c. Physical Units (slash, spaced, and attached SI/CGS units — rendered upright before fraction pass)
+        // e.g. 2 c/s, 9.8 m/s^2, 2 sec, 4 sec, 10 cm, 5 kg, 1C, 20A, 6.83A, 70V, 4Ω
         s = s.replace(NUM_SLASH_UNIT_RE, (_, pre, num, unit) => {
-          return pre + holdTex(`${num}\\,${formatUnitLatex(unit)}`, false);
+          return pre + holdTex(`${num}\\,${formatUnitLatex(unit)}`, false, `${num} ${unit}`);
         });
         s = s.replace(SOLO_SLASH_UNIT_RE, (_, pre, unit) => {
-          return pre + holdTex(formatUnitLatex(unit), false);
+          return pre + holdTex(formatUnitLatex(unit), false, unit);
+        });
+        s = s.replace(NUM_SIMPLE_UNIT_RE, (_, pre, num, unit) => {
+          return pre + holdTex(`${num}\\,${formatUnitLatex(unit)}`, false, `${num} ${unit}`);
+        });
+        s = s.replace(NUM_ATTACHED_UNIT_RE, (_, pre, num, unit) => {
+          return pre + holdTex(`${num}\\,${formatUnitLatex(unit)}`, false, `${num}${unit}`);
         });
 
-        // 6. Standalone Math & Physics Fractions: V/Rp, V/R1, 1/Rp, 1/R1, 1/f, 1/2, d^2y/dx^2, dq/dt, Δq/Δt, R/3, V^2/R
-        const fracAtom = '(?:(?:d(?:\\^\\d)?|Δ|∂)?(?:Req|Rth|Ceq|Leq|Vrms|Irms|vrms|Vmax|Imax|Rs|Rp|Cs|Cp|Cv|Ls|Lp|XL|XC|VA|VB|Ek|Ep|[A-Za-zα-ωΑ-Ω](?:[0-9]|_[A-Za-z0-9]+)?|\\d+(?:\\.\\d+)?)(?:\\^(?:\\([^)]+\\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)?)';
-        const standaloneFracRe = new RegExp(`(^|[^A-Za-z0-9\\uE000\\uE001/])(${fracAtom}\\s*/\\s*${fracAtom})(?![A-Za-z0-9/])`, 'g');
-        s = s.replace(standaloneFracRe, (full, pre, match) => {
-          const parts = match.split('/').map(p => p.trim());
-          // Skip common non-math English pairs (e.g. a/c, w/o, n/a) or bare two-letter prose
-          if (parts.some(p => PROSE_STOP_WORDS.has(p.toLowerCase()) && !/[\d^_Δ∂]/.test(p))) {
-            return full;
+        // 6. General Bidirectional Standalone Math Expression Scanner (no fixed shapes!)
+        // Handles ANY un-equated algebraic/physics expression with /, +, *, ⋅, ×, ÷, ±, or spaced '-':
+        // e.g. mE / 2r, mnE / (mR + nr), mR + nr, R1 + R2 + R3, 1/R1 + 1/R2, a^2 + 2ab + b^2, 1/2 mv^2, mv^2 / r
+        {
+          const binOpRe = /([/+*⋅×÷±∓]|\s-\s)/g;
+          let exprOut = '';
+          let eCursor = 0;
+          let bm;
+          while ((bm = binOpRe.exec(s)) !== null) {
+            const opStart = bm.index + (bm[0][0] === ' ' ? 1 : 0);
+            const opEnd = opStart + 1;
+            if (opStart < eCursor) {
+              binOpRe.lastIndex = eCursor;
+              continue;
+            }
+            const lhsStart = scanEquationLeft(s, opStart, eCursor);
+            const rhsEnd = scanEquationRight(s, opEnd);
+            const lhs = s.slice(lhsStart, opStart).trim();
+            const rhs = s.slice(opEnd, rhsEnd).trim();
+
+            if (lhs && rhs && /[A-Za-z0-9α-ωΑ-ΩΔΩ]/.test(lhs) && /[A-Za-z0-9α-ωΑ-ΩΔΩ]/.test(rhs)) {
+              const candidate = s.slice(lhsStart, rhsEnd).trim();
+              const compact = candidate.replace(/\s+/g, '');
+              // Reject common non-math slash abbreviations (a/c, w/o, n/a, c/o, i/o, s/o)
+              const isSlashAbbr = /^(?:a\/c|w\/o|n\/a|i\/o|c\/o|s\/o|d\/o)$/i.test(compact);
+              // Reject bare lowercase 3-letter English slash pairs without math markers (e.g. car/bus)
+              const isLowerSlashWords = /^[a-z]{3}\/[a-z]{3}$/.test(compact) && !MATH_FUNC_WORDS.has(compact.slice(0, 3)) && !MATH_FUNC_WORDS.has(compact.slice(4));
+              // Reject hyphenated English words if '-' slipped inside candidate
+              const isHyphenProse = /\b[a-z]{2,}-[a-z]{2,}\b/.test(candidate);
+              // Reject bare single-letter + hyphen-word or prose
+              if (!isSlashAbbr && !isLowerSlashWords && !isHyphenProse) {
+                exprOut += s.slice(eCursor, lhsStart);
+                exprOut += holdTex(plainMathToLatex(candidate), candidate.length >= 5, candidate);
+                eCursor = rhsEnd;
+                binOpRe.lastIndex = rhsEnd;
+                continue;
+              }
+            }
+            binOpRe.lastIndex = opEnd;
           }
-          return pre + holdTex(plainMathToLatex(match), false);
-        });
+          exprOut += s.slice(eCursor);
+          s = exprOut;
+        }
 
         // 7. Standalone Exponents & Unicode Super/Subscripts: R1^-1, R₁⁻¹ , Ω^-1, e^(-3t), t^2, 10^-19, x²
         s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])((?:[A-Za-z0-9Ωα-ωΑ-Ω]+(?:_[A-Za-z0-9]+)?|m\/s)(?:\^(?:\([^)]+\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|[₀₁₂₃₄₅₆₇₈₉]+[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]*))(?![A-Za-z0-9])/g, (_, pre, match) => {
-          return pre + holdTex(plainMathToLatex(match), false);
+          return pre + holdTex(plainMathToLatex(match), false, match);
         });
 
         // 8. Standalone Physical Quantities with units/degrees: 9.8 m/s^2, 90°, 4 Ω
         s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])(\d+(?:\.\d+)?°|\d+(?:\.\d+)?\s*(?:Ω|kΩ|MΩ|m\/s\^2))(?![A-Za-z0-9])/g, (_, pre, match) => {
-          return pre + holdTex(plainMathToLatex(match), false);
+          return pre + holdTex(plainMathToLatex(match), false, match);
         });
 
         // 9. Standalone Greek/Delta/Math Symbols: Δt, Δq, ΔS, ΔV, Ω, α..ω, ε0, μ0, ∞
         s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])(Δ[A-Za-z]|[Ωαβγδεζηθλμπρστφψω∞]|ε0|μ0)(?![A-Za-z0-9])/g, (_, pre, match) => {
-          return pre + holdTex(plainMathToLatex(match), false);
+          return pre + holdTex(plainMathToLatex(match), false, match);
         });
 
         // 10. Standalone Named & Subscripted Variables: Rs, Rp, Req, Vrms, Ek, R1, I2, q1, v0, R_eq, E_k, e-, e+
         s = s.replace(NAMED_SUBSCRIPT_RE, (full, pre, name) => {
           if (pre === '\uE001') return full;
-          return pre + holdTex(NAMED_SUBSCRIPT_MAP[name], false);
+          return pre + holdTex(NAMED_SUBSCRIPT_MAP[name], false, name);
         });
         s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])([A-Za-z]_(?:\{[^{}]+\}|[A-Za-z0-9]+)|[qvtRImFVEnxyrTCPLauB][0-9]{1,2})(?![A-Za-z0-9])/g, (_, pre, match) => {
-          return pre + holdTex(plainMathToLatex(match), false);
+          return pre + holdTex(plainMathToLatex(match), false, match);
         });
         s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])(e[-+])(?![A-Za-z0-9])/g, (_, pre, match) => {
-          return pre + holdTex(plainMathToLatex(match), false);
+          return pre + holdTex(plainMathToLatex(match), false, match);
         });
 
         // 11. Contextual Single-Letter Variables
@@ -2412,8 +2664,8 @@
         s = s.replace(/(,\s*)([GRIVvqstpmQfuabxyznEFPTCLBW])\)/g, (_, pre, v) => `${pre}${holdTex(v, false)})`);
         // 11d. Axis notation: X-অক্ষ, Y-অক্ষ, Z-অক্ষ
         s = s.replace(/(^|[^A-Za-z0-9\uE000\uE001])([XYZ])(-অক্ষ)/g, (_, pre, axis, rest) => `${pre}${holdTex(axis, false)}${rest}`);
-        // 11e. Single variable flanked by Bengali prose (e.g. "থেকে I বাদ", "থেকে V বাদ", "q এর", "R এর")
-        s = s.replace(/([\u0980-\u09FF]\s)([A-Za-z])(?=\s[\u0980-\u09FF]|[,।)])/g, (_, pre, v) => `${pre}${holdTex(v, false)}`);
+        // 11e. Single variable flanked by Bengali prose (e.g. "থেকে I বাদ", "1 থেকে q (কারণ...", "q এর", "R এর")
+        s = s.replace(/([\u0980-\u09FF]\s)([A-Za-z])(?=\s*(?:[\u0980-\u09FF(,।;:]|$))/g, (_, pre, v) => `${pre}${holdTex(v, false)}`);
 
         if (localTokens.length === 0 && s === rawText) {
           return rawText;
