@@ -1489,6 +1489,59 @@
         'g'
       );
 
+      const SLASH_UNIT_LIST = [
+        'kg/m^3', 'kg/m³', 'g/cm^3', 'g/cm³', 'g/cc', 'mol/dm^3', 'mol/dm³', 'mol/L',
+        'g/mol', 'kg/mol', 'kJ/mol', 'J/mol', 'J/kg', 'cal/g', 'kcal/kg',
+        'm/s^2', 'm/s²', 'cm/s^2', 'cm/s²', 'rad/s^2', 'rad/s²',
+        'km/hr', 'km/h', 'km/s', 'cm/s', 'mm/s', 'm/s', 'rad/s', 'rev/s', 'deg/s', 'Hz/s',
+        'm^3/s', 'm³/s', 'cm^3/s', 'cm³/s', 'mL/s', 'L/min', 'L/s',
+        'mC/s', 'μC/s', 'C/s', 'c/s',
+        'J/s', 'J/C', 'J/K',
+        'W/m^2', 'W/m²', 'Wb/m^2', 'Wb/m²',
+        'N/m^2', 'N/m²', 'N/kg', 'N/m', 'N/C',
+        'kV/m', 'mV/m', 'V/cm', 'V/m',
+        'A/m^2', 'A/m²', 'A/m',
+        'C/m^2', 'C/m²', 'C/m^3', 'C/m³',
+        'kΩ/m', 'Ω/cm', 'Ω/m'
+      ];
+
+      const SLASH_UNIT_ALT = SLASH_UNIT_LIST
+        .slice()
+        .sort((a, b) => b.length - a.length)
+        .map(u => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('|');
+
+      const NUM_SLASH_UNIT_RE = new RegExp(
+        `(^|[^A-Za-z0-9\\uE000\\uE001/])(\\d+(?:\\.\\d+)?)\\s+(${SLASH_UNIT_ALT})(?![A-Za-z0-9/])`,
+        'g'
+      );
+
+      const SOLO_SLASH_UNIT_RE = new RegExp(
+        `(^|[^A-Za-z0-9\\uE000\\uE001/])(${SLASH_UNIT_ALT})(?![A-Za-z0-9/])`,
+        'g'
+      );
+
+      const NUM_SIMPLE_UNIT_RE = /(\d+(?:\.\d+)?)\s+(kWh|MeV|GeV|eV|kHz|MHz|GHz|Hz|kPa|Pa|atm|mol|cal|kcal|mA|μA|kV|mV|kΩ|MΩ|mΩ|μF|nF|pF|mH|μH|mT|kJ|MJ|kW|MW|cm|mm|km|kg|mg|ms|ns|μs|mL)\b/g;
+
+      function formatUnitLatex(unitStr) {
+        const normalized = String(unitStr || '')
+          .trim()
+          .replace(/²/g, '^2')
+          .replace(/³/g, '^3')
+          .replace(/⁻¹/g, '^-1');
+        const parts = normalized.split(/(\^[+-]?\d+)/g);
+        return parts.map((p) => {
+          if (!p) return '';
+          if (p[0] === '^') return `^{${p.slice(1)}}`;
+          return p.split(/([μΩ])/g).map((seg) => {
+            if (!seg) return '';
+            if (seg === 'μ') return '\\mu ';
+            if (seg === 'Ω') return '\\Omega ';
+            return `\\text{${seg}}`;
+          }).join('');
+        }).join('');
+      }
+
       const TEXT_SUBSCRIPT_WORDS = new Set([
         'eq', 'rms', 'max', 'min', 'net', 'avg', 'in', 'out', 'th', 'eff',
         'tot', 'total', 'sat', 'crit', 'int', 'ext', 'rel', 'abs'
@@ -1618,7 +1671,12 @@
             if (k > 0 && (s[k - 1] === '^' || s[k - 1] === '_')) {
               return stepAtomLeft(k - 2);
             }
-            const cmdM = s.slice(0, k).match(/(\\[A-Za-z]+|\uE002TXT\d+\uE003)$/);
+            let cmdEnd = k;
+            if (cmdEnd > 0 && s[cmdEnd - 1] === ']') {
+              const ob = s.lastIndexOf('[', cmdEnd - 1);
+              if (ob !== -1) cmdEnd = ob;
+            }
+            const cmdM = s.slice(0, cmdEnd).match(/(\\[A-Za-z]+|\uE002TXT\d+\uE003)$/);
             if (cmdM) return cmdM.index;
             if (k > 0 && s[k - 1] === '}') {
               return stepAtomLeft(k - 1);
@@ -1720,6 +1778,10 @@
             const cmdM = s.slice(pos).match(/^\\[A-Za-z]+/);
             if (!cmdM) return -1;
             pos += cmdM[0].length;
+            if (pos < s.length && s[pos] === '[') {
+              const cb = findMatchingBracket(s, pos, '[', ']');
+              if (cb !== -1) pos = cb + 1;
+            }
             while (pos < s.length && s[pos] === '{') {
               const c = findMatchingBracket(s, pos, '{', '}');
               if (c === -1) break;
@@ -1843,23 +1905,18 @@
         s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+/g, m => '^{' + m.split('').map(c => UNICODE_SUPER_MAP[c] || c).join('') + '}');
         s = s.replace(/[₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+/g, m => '_{' + m.split('').map(c => UNICODE_SUB_MAP[c] || c).join('') + '}');
 
-        // 3. Scientific notation with optional unit: 3.6 × 10^6 J, +1.6 x 10^-19 C
-        s = s.replace(/([+-]?\d+(?:\.\d+)?)\s*[xX×]\s*10\^(?:\(([^)]+)\)|\{([^}]+)\}|([+-]?\d+))(?:\s+([A-Za-zΩ]+(?:\/[A-Za-z0-9^+-]+)?))?/g,
+        // 3. Scientific notation with optional unit: 3.6 × 10^6 J, 3 × 10^8 m/s, +1.6 x 10^-19 C
+        s = s.replace(/([+-]?\d+(?:\.\d+)?)\s*[xX×]\s*10\^(?:\(([^)]+)\)|\{([^}]+)\}|([+-]?\d+))(?:\s+([A-Za-zΩμ]+(?:\/[A-Za-z0-9^+-²³]+)?))?/g,
           (_, coef, e1, e2, e3, unit) => {
             const exp = e1 || e2 || e3;
-            const u = unit ? holdText(`\\,\\text{${unit.trim()}}`) : '';
+            const u = unit ? holdText(`\\,${formatUnitLatex(unit)}`) : '';
             return `${coef} \\times 10^{${exp}}${u}`;
           }
         );
 
-        // 3b. Numbers with explicit compound/SI units: 9.8 m/s^2, 1 kWh, 4 Ω
-        s = s.replace(/(\d+(?:\.\d+)?)\s+(m\/s\^2|m\/s|km\/h|kg\/m\^3|J\/s|C\/s|N\/m|N\/C|V\/m|rad\/s|kWh|MeV|GeV|eV|kHz|MHz|GHz|Hz|kPa|Pa|atm|mol|cal|kcal|mA|μA|kV|mV|kΩ|MΩ|mΩ|μF|nF|pF|mH|μH|mT|kJ|MJ|kW|MW|cm|mm|km|kg|mg|ms|ns|μs|mL)\b/g,
-          (_, num, unit) => {
-            const powM = unit.match(/^([A-Za-zΩ/]+)\^([+-]?\d+)$/);
-            if (powM) return num + holdText(`\\,\\text{${powM[1]}}^{${powM[2]}}`);
-            return num + holdText(`\\,\\text{${unit}}`);
-          }
-        );
+        // 3b. Numbers with slash units (2 c/s, 3 C/s, 9.8 m/s^2, 36 km/h) or simple SI units (1 kWh)
+        s = s.replace(NUM_SLASH_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
+        s = s.replace(NUM_SIMPLE_UNIT_RE, (_, num, unit) => num + holdText(`\\,${formatUnitLatex(unit)}`));
 
         // 4. Limits: lim(x -> 0) -> \lim_{x \to 0}
         s = replaceFuncParens(s, '(?:^|[^\\\\A-Za-z])lim\\s*\\(', (m, inner) => {
@@ -1878,8 +1935,8 @@
           return `${lead}\\sqrt[3]{${inner}}`;
         });
         s = replaceFuncParens(s, '∛\\s*\\(', (_, inner) => `\\sqrt[3]{${inner}}`);
-        s = s.replace(/√\s*([A-Za-z0-9α-ωΑ-Ω]+(?:_[A-Za-z0-9{}]+)?)/g, '\\sqrt{$1}');
-        s = s.replace(/∛\s*([A-Za-z0-9α-ωΑ-Ω]+(?:_[A-Za-z0-9{}]+)?)/g, '\\sqrt[3]{$1}');
+        s = s.replace(/√\s*(\d+(?:\.\d+)?|[A-Za-zα-ωΑ-Ω][A-Za-z0-9α-ωΑ-Ω]*(?:_[A-Za-z0-9{}]+)?)/g, '\\sqrt{$1}');
+        s = s.replace(/∛\s*(\d+(?:\.\d+)?|[A-Za-zα-ωΑ-Ω][A-Za-z0-9α-ωΑ-Ω]*(?:_[A-Za-z0-9{}]+)?)/g, '\\sqrt[3]{$1}');
 
         // 6. Logarithms & Subscripts
         s = s.replace(/(^|[^\\A-Za-z])log10\b/g, '$1\\log_{10}');
@@ -2230,6 +2287,35 @@
           return match;
         });
 
+        // 3b. Parenthesized Math Expressions Containing Radicals: (1+√3), (1+√5)/2, (2 - √3)^2, (1 + √(x+1))
+        {
+          let radOut = '';
+          let ri = 0;
+          while (ri < s.length) {
+            if (s[ri] === '(') {
+              const closeIdx = findMatchingBracket(s, ri, '(', ')');
+              if (closeIdx !== -1) {
+                const inner = s.slice(ri + 1, closeIdx);
+                if ((/[√∛]|\b(?:sqrt|cbrt)\s*\(/i.test(inner)) && !/[\u0980-\u09FF\uE000\uE001]/.test(inner)) {
+                  const longWords = inner.match(/[A-Za-z]{4,}/g) || [];
+                  const allMathWords = longWords.every(w => MATH_FUNC_WORDS.has(w.toLowerCase()) || KNOWN_MATH_IDENTIFIERS.has(w));
+                  if (allMathWords) {
+                    let end = closeIdx + 1;
+                    const tailM = s.slice(end).match(/^(?:\s*\^\s*(?:\([^)]+\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ]+|\s*\/\s*(?:\([^()\u0980-\u09FF]+\)|[√∛]?\s*[A-Za-z0-9]+(?:\^[+-]?[0-9]+)?))/);
+                    if (tailM) end += tailM[0].length;
+                    radOut += holdTex(plainMathToLatex(s.slice(ri, end)), false);
+                    ri = end;
+                    continue;
+                  }
+                }
+              }
+            }
+            radOut += s[ri];
+            ri++;
+          }
+          s = radOut;
+        }
+
         // 4. Standalone Scientific Notation: +1.6 x 10^-19 C, 3.6 × 10^6 J
         s = s.replace(/([+-]?\d+(?:\.\d+)?\s*[xX×]\s*10\^(?:\([^)]+\)|[+-]?\d+)(?:\s+[A-Za-zΩ]+(?:\/[A-Za-z0-9^+-]+)?)?)/g, (match) => {
           return holdTex(plainMathToLatex(match), false);
@@ -2245,6 +2331,32 @@
         });
         s = s.replace(/(∫\s*[A-Za-z0-9ΔΩ^_{}]*\s*d[A-Za-zθ])/g, (match) => {
           return holdTex(plainMathToLatex(match), false);
+        });
+
+        // 5b. Standalone Radical Expressions: 1+√3, 2√5, 1/√2, √3/2, Imax/√2, √3, √3.5, √x, ∛8
+        {
+          const radAtom = '(?:[√∛]\\s*(?:\\([^()\\u0980-\\u09FF\\uE000\\uE001]+\\)|\\d+(?:\\.\\d+)?|[A-Za-zα-ωΑ-Ω][A-Za-z0-9α-ωΑ-Ω]*(?:_[A-Za-z0-9{}]+)?))';
+          const radVal = '(?:Req|Vmax|Imax|Vrms|Irms|\\d+(?:\\.\\d+)?|[A-Za-z](?:[0-9]|_[A-Za-z0-9]+)?)';
+          const radExprRe = new RegExp(
+            `(^|[^A-Za-z0-9\\uE000\\uE001√∛])` +
+            `((?:${radVal}\\s*[+\\-±*/⋅×]\\s*)?` +
+            `(?:\\d+(?:\\.\\d+)?\\s*)?${radAtom}` +
+            `(?:\\s*(?:\\^(?:\\([^)]+\\)|[+-]?[A-Za-z0-9]+)|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+))?` +
+            `(?:\\s*[*/⋅×]\\s*(?:\\d+(?:\\.\\d+)?\\s*)?(?:${radAtom}|${radVal}(?:\\^[+-]?[0-9]+)?))*` +
+            `(?:\\s*[+\\-±]\\s*(?:\\d+(?:\\.\\d+)?\\s*)?${radAtom})*)` +
+            `(?![A-Za-z0-9])`,
+            'g'
+          );
+          s = s.replace(radExprRe, (_, pre, match) => pre + holdTex(plainMathToLatex(match.trim()), false));
+        }
+
+        // 5c. Physical Slash Units (keep '/' inline upright, NEVER stacked as a fraction!)
+        // e.g. 2 c/s, 3 C/s, 9.8 m/s^2, 36 km/h, 1000 kg/m^3, standalone c/s, C/s, m/s, J/C, N/C, V/m
+        s = s.replace(NUM_SLASH_UNIT_RE, (_, pre, num, unit) => {
+          return pre + holdTex(`${num}\\,${formatUnitLatex(unit)}`, false);
+        });
+        s = s.replace(SOLO_SLASH_UNIT_RE, (_, pre, unit) => {
+          return pre + holdTex(formatUnitLatex(unit), false);
         });
 
         // 6. Standalone Math & Physics Fractions: V/Rp, V/R1, 1/Rp, 1/R1, 1/f, 1/2, d^2y/dx^2, dq/dt, Δq/Δt, R/3, V^2/R
