@@ -276,7 +276,13 @@
       margin-bottom: 0.35rem;
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.4rem;
+    }
+    .callout-box .callout-label.callout-label-custom {
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 0.92rem;
     }
     .callout-box p:last-child { margin-bottom: 0; }
     .callout-note { background-color: var(--callout-note-bg); border-left-color: var(--callout-note-border); }
@@ -364,12 +370,48 @@
     [data-theme="dark"] .hljs-comment { color: #8B949E; }
     [data-theme="dark"] .hljs-title, [data-theme="dark"] .hljs-function { color: #D2A8FF; }
 
-    /* Seamless Textbook KaTeX Typography (NO boxed pills, mobile-safe wrapping) */
+    /* Seamless Textbook KaTeX Typography (NO boxed pills, mobile-safe wrapping, inherits bold & color) */
     .katex {
       font-size: 1.06em;
       line-height: 1.25;
-      color: var(--text-primary);
+      color: inherit;
+      font-weight: inherit;
       white-space: normal;
+    }
+    strong .katex,
+    b .katex,
+    h1 .katex,
+    h2 .katex,
+    h3 .katex,
+    h4 .katex,
+    h5 .katex,
+    h6 .katex,
+    th .katex,
+    .callout-label .katex,
+    .font-bold .katex,
+    .font-semibold .katex {
+      font-weight: 700;
+    }
+    strong .katex .mfrac .frac-line,
+    b .katex .mfrac .frac-line,
+    h1 .katex .mfrac .frac-line,
+    h2 .katex .mfrac .frac-line,
+    h3 .katex .mfrac .frac-line,
+    h4 .katex .mfrac .frac-line,
+    th .katex .mfrac .frac-line,
+    .callout-label .katex .mfrac .frac-line,
+    .font-bold .katex .mfrac .frac-line,
+    .font-semibold .katex .mfrac .frac-line,
+    strong .katex .sqrt .sqrt-line,
+    b .katex .sqrt .sqrt-line,
+    .callout-label .katex .sqrt .sqrt-line,
+    strong .katex .overline .overline-line,
+    b .katex .overline .overline-line,
+    .callout-label .katex .overline .overline-line,
+    strong .katex .underline .underline-line,
+    b .katex .underline .underline-line,
+    .callout-label .katex .underline .underline-line {
+      border-bottom-width: 0.065em;
     }
     .katex .katex-html {
       white-space: normal;
@@ -1158,16 +1200,23 @@
               const inner = input.slice(i + 1, found);
               const trimmed = inner.trim();
               const hasTrailingSpace = input[found - 1] === ' ' || input[found - 1] === '\t';
-              // Plain numbers wrapped directly in $...$ ($0$, $64$, $-5$, $3.14$) are ALWAYS valid inline LaTeX!
-              // Currency prose spans like "$50 and $30" or "($50) to ($60)" have text after the number and no math ops.
-              const isCurrencyProseSpan = /^\d[\d,.]*[)\],;:।]?\s+/.test(trimmed) && !/[\\=^_<>+*/×÷−]/.test(trimmed);
+              // Plain numbers, number lists ($5, 2$), and subtractions ($2 - 3i$) are ALWAYS valid inline LaTeX!
+              // Only reject true currency prose spans like "$50 and $30", "($50) to ($60)", or "$50 থেকে $100"
+              // where a non-unit prose word (2+ letters) follows the number with no math operators.
+              const firstWordAfterNum = trimmed.match(/^\d[\d,.]*[)\],;:।]?\s+([A-Za-z]+|[\u0980-\u09E5\u09F0-\u09FF]+)/);
+              const isCurrencyProseSpan = Boolean(
+                firstWordAfterNum &&
+                firstWordAfterNum[1].length >= 2 &&
+                !SPACED_SIMPLE_UNIT_SET.has(firstWordAfterNum[1]) &&
+                !/[\\=^_<>+*\/\-×÷±−]/.test(trimmed)
+              );
               // Prevent stray/mismatched $ from swallowing Markdown bold/lists or long Bengali prose outside \text{...}
               const withoutTexText = trimmed.replace(/\\(?:text|textrm|textbf|textit|mathrm|operatorname)\{[^{}]*\}/g, '');
               const hasMarkdownOrProseDesync =
                 /\*\*/.test(withoutTexText) ||
                 /।/.test(withoutTexText) ||
                 /(?:[\u0980-\u09FF]+[ \t]+){3,}[\u0980-\u09FF]+/.test(withoutTexText);
-              const hasStrongMathCue = /[\\=^_+*\/<>≠≤≥≈∝×÷±−α-ωΑ-Ω]|^[+\-−]?\d[\d,.]*$|^[A-Za-z](?:_[A-Za-z0-9{}]+|\^[A-Za-z0-9{}]+)$/.test(trimmed);
+              const hasStrongMathCue = /[\\=^_+*\/\-<>≠≤≥≈∝×÷±−α-ωΑ-Ω]|^[+\-−]?\d[\d,.]*$|^[A-Za-z](?:_[A-Za-z0-9{}]+|\^[A-Za-z0-9{}]+)$/.test(trimmed);
               const spaceValid = (!hasLeadingSpace && !hasTrailingSpace) || hasStrongMathCue;
               if (trimmed && !isCurrencyProseSpan && !hasMarkdownOrProseDesync && spaceValid) {
                 out += onMath(trimmed);
@@ -1322,21 +1371,31 @@
         });
 
         // 3. Extract Explicit Display LaTeX: $$...$$, \[...\], \begin{env}...\end{env}
-        text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex) => {
-          const rendered = renderKatexSafe(tex, true);
+        // Preserves surrounding Markdown blockquote ('> ') or list indentation so display math never splits callouts/quotes!
+        const replaceDisplayMathBlock = (texRaw, offset, fullStr) => {
+          const lineStart = fullStr.lastIndexOf('\n', offset - 1) + 1;
+          const linePrefix = fullStr.slice(lineStart, offset);
+          const bqLineM = linePrefix.match(/^([ \t]*(?:>[ \t]*)+)/);
+          const cleanedTex = bqLineM
+            ? String(texRaw || '').replace(/^[ \t]*(?:>[ \t]*)+/gm, '')
+            : String(texRaw || '');
+          const rendered = renderKatexSafe(cleanedTex, true);
           revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
-          return `\n\n${hold(rendered)}\n\n`;
-        });
-        text = text.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex) => {
-          const rendered = renderKatexSafe(tex, true);
-          revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
-          return `\n\n${hold(rendered)}\n\n`;
-        });
-        text = text.replace(/\\begin\{(equation\*?|align\*?|aligned|alignat\*?|alignedat|flalign\*?|gather\*?|gathered|cases|dcases|rcases|drcases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix|array|subarray|split|multline\*?|eqnarray\*?|CD)\}([\s\S]+?)\\end\{\1\}/g, (full) => {
-          const rendered = renderKatexSafe(full, true);
-          revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
-          return `\n\n${hold(rendered)}\n\n`;
-        });
+          const tok = hold(rendered);
+          if (bqLineM) {
+            const bqPre = bqLineM[1];
+            const onlyPrefix = linePrefix === bqPre;
+            return onlyPrefix ? `\n${bqPre}${tok}\n${bqPre}` : `\n${bqPre}\n${bqPre}${tok}\n${bqPre}`;
+          }
+          const indentM = linePrefix.match(/^([ \t]+)$/);
+          if (indentM) {
+            return `\n\n${indentM[1]}${tok}\n\n`;
+          }
+          return `\n\n${tok}\n\n`;
+        };
+        text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex, offset, fullStr) => replaceDisplayMathBlock(tex, offset, fullStr));
+        text = text.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex, offset, fullStr) => replaceDisplayMathBlock(tex, offset, fullStr));
+        text = text.replace(/\\begin\{(equation\*?|align\*?|aligned|alignat\*?|alignedat|flalign\*?|gather\*?|gathered|cases|dcases|rcases|drcases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix|array|subarray|split|multline\*?|eqnarray\*?|CD)\}([\s\S]+?)\\end\{\1\}/g, (full, _env, _body, offset, fullStr) => replaceDisplayMathBlock(full, offset, fullStr));
 
         // 4. Extract Explicit Inline LaTeX: \(...\) and $...$
         text = text.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => {
@@ -1397,7 +1456,7 @@
           // Shield numeric approximation tildes (~~10V, ~~ 5) from GFM strikethrough <del>
           text = text.replace(/~~(?=\s*[+\-−]?\d)/g, '≈');
           // Shield math '<' (Rs<Rp, V_1<V_2, x+1<y, <x, y>, <ψ|H|ψ>) from HTML/DOMPurify tag stripping while preserving safe HTML tags & autolinks
-          const SAFE_HTML_TAG_RE = /^<(?:!--|\/?(?:a|abbr|b|blockquote|br|code|dd|del|details|div|dl|dt|em|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|s|small|span|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|u|ul)\b|https?:\/\/|mailto:|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}>)/i;
+          const SAFE_HTML_TAG_RE = /^<(?:!--|\/?(?:a|abbr|b|blockquote|br|code|dd|del|details|div|dl|dt|em|font|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|pre|q|s|small|span|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|u|ul)\b|https?:\/\/|mailto:|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}>)/i;
           text = text.replace(/</g, (match, offset, full) => {
             if (SAFE_HTML_TAG_RE.test(full.slice(offset))) return '<';
             return '&lt;';
@@ -1421,8 +1480,8 @@
         // 9. Run DOMPurify ONLY on Markdown HTML while sentinels are in place (NEVER after KaTeX!)
         if (typeof window.DOMPurify !== 'undefined') {
           html = window.DOMPurify.sanitize(html, {
-            ADD_TAGS: ['mark', 'kbd', 'details', 'summary', 'u', 'sup', 'sub'],
-            ADD_ATTR: ['class', 'id', 'href', 'target', 'rel', 'type', 'checked', 'disabled', 'open']
+            ADD_TAGS: ['mark', 'kbd', 'details', 'summary', 'u', 'sup', 'sub', 'font'],
+            ADD_ATTR: ['class', 'id', 'style', 'color', 'href', 'target', 'rel', 'type', 'checked', 'disabled', 'open']
           });
         }
 
@@ -1451,26 +1510,87 @@
           }
         });
 
-        // 12b. GitHub/Obsidian Callouts
+        // 12b. GitHub/Obsidian & Academic Blockquote Callouts ([!NOTE], [!DEFINITION], [!CONCLUSION], [!SOLUTION], etc.)
+        const BQ_CALLOUT_STYLES = {
+          tip: { cls: 'callout-tip', icon: '✦' },
+          conclusion: { cls: 'callout-tip', icon: '✦' },
+          summary: { cls: 'callout-tip', icon: '✦' },
+          takeaway: { cls: 'callout-tip', icon: '✦' },
+          result: { cls: 'callout-tip', icon: '✦' },
+          answer: { cls: 'callout-tip', icon: '✦' },
+          hint: { cls: 'callout-tip', icon: '✦' },
+          note: { cls: 'callout-note', icon: '◈' },
+          info: { cls: 'callout-note', icon: '◈' },
+          solution: { cls: 'callout-note', icon: '◈' },
+          proof: { cls: 'callout-note', icon: '◈' },
+          method: { cls: 'callout-note', icon: '◈' },
+          derivation: { cls: 'callout-note', icon: '◈' },
+          step: { cls: 'callout-note', icon: '◈' },
+          steps: { cls: 'callout-note', icon: '◈' },
+          important: { cls: 'callout-important', icon: '❖' },
+          definition: { cls: 'callout-important', icon: '❖' },
+          def: { cls: 'callout-important', icon: '❖' },
+          theorem: { cls: 'callout-important', icon: '❖' },
+          formula: { cls: 'callout-important', icon: '❖' },
+          example: { cls: 'callout-important', icon: '❖' },
+          law: { cls: 'callout-important', icon: '❖' },
+          rule: { cls: 'callout-important', icon: '❖' },
+          concept: { cls: 'callout-important', icon: '❖' },
+          logic: { cls: 'callout-important', icon: '❖' },
+          axiom: { cls: 'callout-important', icon: '❖' },
+          property: { cls: 'callout-important', icon: '❖' },
+          warning: { cls: 'callout-warning', icon: '✎' },
+          shortcut: { cls: 'callout-warning', icon: '✎' },
+          trick: { cls: 'callout-warning', icon: '✎' },
+          remember: { cls: 'callout-warning', icon: '✎' },
+          key: { cls: 'callout-warning', icon: '✎' },
+          attention: { cls: 'callout-warning', icon: '✎' },
+          question: { cls: 'callout-warning', icon: '✎' },
+          faq: { cls: 'callout-warning', icon: '✎' },
+          caution: { cls: 'callout-caution', icon: '⚠' },
+          danger: { cls: 'callout-caution', icon: '⚠' },
+          error: { cls: 'callout-caution', icon: '⚠' },
+          mistake: { cls: 'callout-caution', icon: '⚠' },
+          trap: { cls: 'callout-caution', icon: '⚠' },
+          alert: { cls: 'callout-caution', icon: '⚠' }
+        };
+
         wrapper.querySelectorAll('blockquote').forEach((bq) => {
           const firstP = bq.querySelector('p');
           if (!firstP) return;
-          const m = firstP.innerHTML.match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:<br\s*\/?>|\s*)([\s\S]*)$/i);
-          if (m) {
-            const type = m[1].toLowerCase();
-            const rest = m[2].trim();
+          const brMatch = firstP.innerHTML.match(/<br\s*\/?>/i);
+          const firstLineHtml = (brMatch ? firstP.innerHTML.slice(0, brMatch.index) : firstP.innerHTML).trim();
+          const afterFirstLineHtml = (brMatch ? firstP.innerHTML.slice(brMatch.index + brMatch[0].length) : '').trim();
+          const tagMatch = firstLineHtml.match(/^\[!([A-Za-z][A-Za-z0-9_-]*)\](?:\s*([\s\S]*))?$/);
+          if (tagMatch) {
+            const rawTag = tagMatch[1];
+            const style = BQ_CALLOUT_STYLES[rawTag.toLowerCase()] || { cls: 'callout-note', icon: '✦' };
+            let customTitle = (tagMatch[2] || '').trim();
+            // Strip a lone trailing colon on short label-only titles like "সমাধান:" while keeping "সংজ্ঞা: কাল্পনিক একক i"
+            if (customTitle && /^[^:：]+[:：]$/.test(customTitle.replace(/<[^>]+>/g, ''))) {
+              customTitle = customTitle.replace(/[:：]\s*$/, '').trim();
+            }
             const box = document.createElement('div');
-            box.className = `callout-box callout-${type}`;
-            box.innerHTML = `<div class="callout-label">✦ ${m[1].toUpperCase()}</div>`;
-            if (rest) {
+            box.className = `callout-box ${style.cls}`;
+            const labelDiv = document.createElement('div');
+            labelDiv.className = customTitle ? 'callout-label callout-label-custom' : 'callout-label';
+            labelDiv.innerHTML = customTitle
+              ? `<span>${style.icon}</span><span>${customTitle}</span>`
+              : `<span>${style.icon}</span><span>${escapeHtml(rawTag.toUpperCase())}</span>`;
+            box.appendChild(labelDiv);
+            if (afterFirstLineHtml) {
               const p = document.createElement('p');
-              p.innerHTML = rest;
+              p.innerHTML = afterFirstLineHtml;
               box.appendChild(p);
             }
-            Array.from(bq.children).slice(1).forEach(ch => box.appendChild(ch));
+            Array.from(bq.children).slice(1).forEach(ch => {
+              // Skip empty separator paragraphs generated around quoted display math
+              if (ch.tagName === 'P' && !ch.textContent.trim() && !ch.querySelector('*')) return;
+              box.appendChild(ch);
+            });
             bq.replaceWith(box);
             revisionCollector.callouts.push({
-              type: m[1].toUpperCase(),
+              type: rawTag.toUpperCase(),
               html: box.innerHTML,
               secId: sectionMeta.id,
               secBadge: sectionMeta.badge,
@@ -1761,6 +1881,8 @@
         'rad', 'deg', 'rev', 'K', 'cd', 'lm', 'lx', 'dB'
       ];
 
+      const SPACED_SIMPLE_UNIT_SET = new Set(SPACED_SIMPLE_UNITS);
+
       // Attached units (no space: 1C, 20A, 6.83A, 70V, 4Ω, 2sec, 10cm, 5kg, 50mA).
       // Excludes single lowercase letters (s, m, g, h) when attached so 2s, 2m, 2g stay algebraic!
       const ATTACHED_SIMPLE_UNITS = SPACED_SIMPLE_UNITS.filter(u => !/^[smgh]$/.test(u));
@@ -1917,6 +2039,9 @@
       const NON_MATH_ACRONYMS = new Set([
         'HSC', 'SSC', 'ICT', 'MCQ', 'PDF', 'CPU', 'RAM', 'ROM', 'LED', 'LCD', 'URL', 'API', 'CSS',
         'HTML', 'DNA', 'RNA', 'ATP', 'USA', 'FPS', 'CGS', 'SI', 'AC', 'DC', 'VDR', 'CDR', 'KVL', 'KCL',
+        'DU', 'JU', 'RU', 'CU', 'KU', 'BU', 'IU', 'JNU', 'SUST', 'BUET', 'RUET', 'KUET', 'CUET',
+        'CKRUET', 'BUTEX', 'IUT', 'GST', 'MAT', 'DAT', 'BUP', 'BAU', 'MBSTU', 'HSTU', 'NSTU', 'JUST',
+        'PUST', 'DB', 'RB', 'CB', 'JB', 'BB', 'SB', 'MB', 'JEE', 'NEET', 'SAT', 'GRE', 'MIT', 'IIT', 'BCS',
         'HW', 'CW', 'IO', 'NA', 'OK', 'AM', 'PM', 'VS', 'EG', 'IE', 'ETC', 'OR', 'AND', 'NOT', 'IF',
         'IS', 'IN', 'TO', 'OF', 'ON', 'BY', 'AS', 'AN', 'BE', 'DO', 'GO', 'HE', 'IT', 'ME', 'MY', 'NO',
         'SO', 'UP', 'US', 'WE', 'THE', 'FOR', 'ARE', 'BUT', 'YES', 'ALL', 'ONE', 'TWO'
@@ -2811,6 +2936,9 @@
         s = s.replace(/(^|[^A-Za-z0-9\/])(24\/7|(?:Q\/A|T\/F|A\/B|P\/L|Y\/N|M\/F|B\/W|S\/N|I\/O|N\/A|W\/O|C\/O|A\/C|D\/C|S\/O|D\/O))(?![A-Za-z0-9\/])/gi,
           (_, pre, tok) => pre + holdRaw(tok)
         );
+        // Protect exam/university/board year citations (e.g. DU 11 - 12, BUET 19-20, RUET 2018-19) & 4-digit year ranges (2019 - 2020)
+        s = s.replace(/\b([A-Z]{2,8}(?:[,\s/]+[A-Z]{2,8})*)\s+(\d{2,4}\s*[-–]\s*\d{2,4})\b/g, m => holdRaw(m));
+        s = s.replace(/\b((?:19|20)\d{2}\s*[-–]\s*(?:(?:19|20)?\d{2}))\b/g, m => holdRaw(m));
         // Protect Rupee currency "Rs 500" / "Rs. 500" from electrical series-resistance Rs
         s = s.replace(/(^|[^A-Za-z0-9])(Rs\.?\s*\d[\d,.]*)/g, (_, pre, tok) => pre + holdRaw(tok));
         s = s.replace(/([\u0980-\u09FF])\s*->\s*([\u0980-\u09FF])/g, '$1 → $2');
@@ -3688,7 +3816,7 @@
           html += `<div class="flex flex-wrap gap-2">` + formulas.map(f => `
             <button type="button" data-jump-sec="${f.secId}" title="Jump to ${escapeHtml(f.secBadge)}"
                     class="inline-block px-2.5 py-1.5 rounded-lg border transition-opacity hover:opacity-80"
-                    style="border-color: var(--border-color); background: var(--bg-elevated);">${f.html}</button>
+                    style="border-color: var(--border-color); background: var(--bg-elevated); color: var(--text-primary);">${f.html}</button>
           `).join('') + `</div>`;
         }
         html += `</div>`;
