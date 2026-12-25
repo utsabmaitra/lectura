@@ -1215,7 +1215,7 @@
               const hasMarkdownOrProseDesync =
                 /\*\*/.test(withoutTexText) ||
                 /।/.test(withoutTexText) ||
-                /(?:[\u0980-\u09FF]+[ \t]+){3,}[\u0980-\u09FF]+/.test(withoutTexText);
+                /(?:[\u0980-\u09FF]+[ \t]+){5,}[\u0980-\u09FF]+/.test(withoutTexText);
               const hasStrongMathCue = /[\\=^_+*\/\-<>≠≤≥≈∝×÷±−α-ωΑ-Ω]|^[+\-−]?\d[\d,.]*$|^[A-Za-z](?:_[A-Za-z0-9{}]+|\^[A-Za-z0-9{}]+)$/.test(trimmed);
               const spaceValid = (!hasLeadingSpace && !hasTrailingSpace) || hasStrongMathCue;
               if (trimmed && !isCurrencyProseSpan && !hasMarkdownOrProseDesync && spaceValid) {
@@ -1342,6 +1342,236 @@
         return out;
       }
 
+      const BN_FORMULA_STOP_WORDS = new Set([
+        'যদি', 'তবে', 'তাহলে', 'তাই', 'কারণ', 'যেহেতু', 'সুতরাং', 'অর্থাৎ', 'যেমন',
+        'এখানে', 'এখন', 'ধরি', 'মনে', 'করি', 'জানি', 'আমরা', 'তুমি', 'এটি', 'এটা', 'এতে',
+        'এবং', 'ও', 'বা', 'কিন্তু', 'অথবা', 'কিংবা', 'নাকি',
+        'হয়', 'হয়', 'হলে', 'হবে', 'হলো', 'হল', 'ছিল', 'আছে', 'নেই', 'নয়', 'নয়',
+        'বলে', 'বলা', 'করা', 'করে', 'করলে', 'যায়', 'যায়', 'পাওয়া', 'পাওয়া', 'পাই',
+        'থেকে', 'হতে', 'দিয়ে', 'দিয়ে', 'দ্বারা', 'জন্য', 'অনুযায়ী', 'অনুযায়ী', 'সাপেক্ষে',
+        'এর', 'কে', 'তে', 'বনাম', 'বিপরীত', 'সমান', 'বড়', 'বড়', 'ছোট', 'বেশি', 'কম',
+        'সূত্র', 'উত্তর', 'প্রশ্ন', 'সমাধান', 'উপসংহার', 'নোট', 'শর্টকাট', 'সংজ্ঞা', 'উদাহরণ', 'লজিক'
+      ]);
+
+      const BN_CLAUSE_BREAK_WORDS = new Set([
+        'এবং', 'বা', 'অথবা', 'কিন্তু', 'তবে', 'তাহলে', 'হলে', 'হয়', 'হয়',
+        'থেকে', 'যেমন', 'অর্থাৎ', 'সুতরাং', 'কারণ', 'যদি'
+      ]);
+
+      function extractBengaliFractionEquations(input, onEquation) {
+        const BN_WORD_SRC = '[\\u0980-\\u09E5\\u09F0-\\u09FF]+';
+        const BN_PHRASE_SRC = `${BN_WORD_SRC}(?:[ \\t]+${BN_WORD_SRC}){0,4}`;
+        const MATH_PH_SRC = '\\uE00AM\\d+\\uE00B';
+        const PLAIN_ATOM_SRC = '(?:[+\\-−]?\\d+(?:\\.\\d+)?%?(?:[A-Za-zα-ωΑ-Ω](?:_[A-Za-z0-9{}]+|\\^[+\\-−]?[A-Za-z0-9]+|[0-9]{1,2})?)?|(?:Δ)?[A-Za-zα-ωΑ-Ω](?:_[A-Za-z0-9{}]+|\\^[+\\-−]?[A-Za-z0-9]+|[0-9]{1,2}|[′\'])?)';
+        const OPERAND_SRC = `(?:${MATH_PH_SRC}|${BN_PHRASE_SRC}|${PLAIN_ATOM_SRC})`;
+        const TRAIL_MUL_SRC = `(?:[ \\t]*[×*·⋅][ \\t]*(?:${MATH_PH_SRC}|${PLAIN_ATOM_SRC}))?`;
+        const TERM_SRC = `(?:${OPERAND_SRC}[ \\t]*\\/[ \\t]*${OPERAND_SRC}${TRAIL_MUL_SRC}|${OPERAND_SRC})`;
+        const CHAIN_RE = new RegExp(`(${TERM_SRC}(?:[ \\t]*[=≠≈≡∝][ \\t]*${TERM_SRC})+)`, 'g');
+        const HAS_BN_RE = /[\u0980-\u09E5\u09F0-\u09FF]/;
+        const SINGLE_SYM_TEX_RE = /^(?:[A-Za-zα-ωΑ-Ω]|\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega))(?:_[A-Za-z0-9{}]+|[0-9])?$/;
+        const REL_MAP = { '=': '=', '≠': '\\neq', '≈': '\\approx', '≡': '\\equiv', '∝': '\\propto' };
+
+        const isValidBnPhrase = (phrase) => {
+          const words = phrase.trim().split(/\s+/).filter(Boolean);
+          if (words.length === 0 || words.length > 5) return false;
+          if (BN_FORMULA_STOP_WORDS.has(words[0]) || BN_FORMULA_STOP_WORDS.has(words[words.length - 1])) return false;
+          for (const w of words) {
+            if (BN_CLAUSE_BREAK_WORDS.has(w)) return false;
+          }
+          return true;
+        };
+
+        const trimLeadingBnStop = (phrase) => {
+          const re = /[\u0980-\u09E5\u09F0-\u09FF]+/g;
+          const toks = [];
+          let m;
+          while ((m = re.exec(phrase)) !== null) toks.push({ word: m[0], start: m.index, end: m.index + m[0].length });
+          let idx = 0;
+          while (idx < toks.length && BN_FORMULA_STOP_WORDS.has(toks[idx].word)) idx++;
+          if (idx >= toks.length) return [phrase, ''];
+          const cut = toks[idx].start;
+          return [phrase.slice(0, cut), phrase.slice(cut)];
+        };
+
+        const trimTrailingBnStop = (phrase) => {
+          const re = /[\u0980-\u09E5\u09F0-\u09FF]+/g;
+          const toks = [];
+          let m;
+          while ((m = re.exec(phrase)) !== null) toks.push({ word: m[0], start: m.index, end: m.index + m[0].length });
+          let idx = toks.length - 1;
+          while (idx >= 0 && BN_FORMULA_STOP_WORDS.has(toks[idx].word)) idx--;
+          if (idx < 0) return ['', phrase];
+          const cut = toks[idx].end;
+          return [phrase.slice(0, cut), phrase.slice(cut)];
+        };
+
+        return input.split('\n').map((line) => {
+          if (line.indexOf('/') === -1 || !/[=≠≈≡∝]/.test(line) || !HAS_BN_RE.test(line)) {
+            return line;
+          }
+
+          const inlineItems = [];
+          const holdInline = (tex, rawOrig) => {
+            const id = inlineItems.length;
+            inlineItems.push({ tex: String(tex || '').trim(), raw: rawOrig });
+            return `\uE00AM${id}\uE00B`;
+          };
+
+          let s = line.replace(/\\\(([^\n]+?)\\\)/g, (full, tex) => holdInline(tex, full));
+          s = extractInlineDollarMath(s, (tex) => holdInline(tex, `$${tex}$`));
+
+          const restoreInline = (str) => str.replace(/\uE00AM(\d+)\uE00B/g, (_, id) => {
+            const item = inlineItems[Number(id)];
+            return item ? item.raw : '';
+          });
+
+          const operandToTex = (op) => {
+            const t = op.trim();
+            const phM = t.match(/^\uE00AM(\d+)\uE00B$/);
+            if (phM) return inlineItems[Number(phM[1])].tex;
+            if (HAS_BN_RE.test(t)) return `\\text{${t}}`;
+            return plainMathToLatex(t);
+          };
+
+          let out = '';
+          let cursor = 0;
+          CHAIN_RE.lastIndex = 0;
+          let m;
+          while ((m = CHAIN_RE.exec(s)) !== null) {
+            const start = m.index;
+            const end = start + m[0].length;
+            const rawChain = m[1];
+            if (start < cursor) {
+              CHAIN_RE.lastIndex = cursor;
+              continue;
+            }
+            if (rawChain.indexOf('/') === -1 || !HAS_BN_RE.test(rawChain)) continue;
+
+            const parts = rawChain.split(/[ \t]*([=≠≈≡∝])[ \t]*/);
+            let leadPrefix = '';
+            let trailSuffix = '';
+
+            // Trim leading Bengali clause/stop words on first term
+            const firstTerm = parts[0];
+            if (firstTerm.indexOf('/') !== -1) {
+              const sl = firstTerm.indexOf('/');
+              const num = firstTerm.slice(0, sl);
+              const rest = firstTerm.slice(sl);
+              if (HAS_BN_RE.test(num)) {
+                const [lp, cleanNum] = trimLeadingBnStop(num);
+                if (!cleanNum.trim()) continue;
+                leadPrefix = lp;
+                parts[0] = cleanNum + rest;
+              }
+            } else if (HAS_BN_RE.test(firstTerm)) {
+              const [lp, cleanFirst] = trimLeadingBnStop(firstTerm);
+              if (!cleanFirst.trim()) continue;
+              leadPrefix = lp;
+              parts[0] = cleanFirst;
+            }
+
+            // Trim trailing Bengali clause/stop words on last term (preserving trailing × 100% multiplier)
+            const lastIdx = parts.length - 1;
+            const lastTerm = parts[lastIdx];
+            if (lastTerm.indexOf('/') !== -1) {
+              const mulM = lastTerm.match(/([ \t]*[×*·⋅][ \t]*(?:\uE00AM\d+\uE00B|[^/\s]+))$/);
+              const coreLast = mulM ? lastTerm.slice(0, mulM.index) : lastTerm;
+              const mulTail = mulM ? mulM[1] : '';
+              const sl = coreLast.indexOf('/');
+              const num = coreLast.slice(0, sl + 1);
+              const den = coreLast.slice(sl + 1);
+              if (HAS_BN_RE.test(den)) {
+                const [cleanDen, ts] = trimTrailingBnStop(den);
+                if (!cleanDen.trim()) continue;
+                trailSuffix = ts;
+                parts[lastIdx] = num + cleanDen + mulTail;
+              }
+            } else if (HAS_BN_RE.test(lastTerm)) {
+              const [cleanLast, ts] = trimTrailingBnStop(lastTerm);
+              if (!cleanLast.trim()) continue;
+              trailSuffix = ts;
+              parts[lastIdx] = cleanLast;
+            }
+
+            let valid = true;
+            let slashCount = 0;
+            let lhsSingleSymOrGuard = false;
+            const termCount = (parts.length + 1) / 2;
+
+            for (let pIdx = 0; pIdx < parts.length; pIdx += 2) {
+              const term = parts[pIdx];
+              if (term.indexOf('/') !== -1) {
+                const mulM = term.match(/([ \t]*[×*·⋅][ \t]*(?:\uE00AM\d+\uE00B|[^/\s]+))$/);
+                const coreTerm = mulM ? term.slice(0, mulM.index) : term;
+                const sl = coreTerm.indexOf('/');
+                const numS = coreTerm.slice(0, sl).trim();
+                const denS = coreTerm.slice(sl + 1).trim();
+                if (!numS || !denS) { valid = false; break; }
+                // Reject physical slash units like "5 m/s"
+                if (/^\d+(?:\.\d+)?[ \t]+[A-Za-zΩμ]+$/.test(numS) && /^[A-Za-z0-9^²³]+$/.test(denS)) {
+                  valid = false; break;
+                }
+                if (HAS_BN_RE.test(numS) && !isValidBnPhrase(numS)) { valid = false; break; }
+                if (HAS_BN_RE.test(denS) && !isValidBnPhrase(denS)) { valid = false; break; }
+                slashCount++;
+                if (pIdx === 0 && termCount === 2 && HAS_BN_RE.test(numS) && !HAS_BN_RE.test(denS)) {
+                  const denTex = operandToTex(denS);
+                  if (SINGLE_SYM_TEX_RE.test(denTex)) lhsSingleSymOrGuard = true;
+                }
+              } else {
+                if (HAS_BN_RE.test(term) && !isValidBnPhrase(term)) { valid = false; break; }
+              }
+            }
+
+            if (!valid || slashCount === 0) continue;
+            // Guard against prose like "এখানে সময় / $T$ = 5 s" (single '/' on LHS with single-variable denominator)
+            if (slashCount === 1 && lhsSingleSymOrGuard) continue;
+
+            const latexPieces = [];
+            for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+              const part = parts[pIdx];
+              if (pIdx % 2 === 1) {
+                latexPieces.push(REL_MAP[part] || part);
+              } else if (part.indexOf('/') !== -1) {
+                const mulM = part.match(/[ \t]*([×*·⋅])[ \t]*((?:\uE00AM\d+\uE00B|[^/\s]+))$/);
+                const coreTerm = mulM ? part.slice(0, mulM.index) : part;
+                const sl = coreTerm.indexOf('/');
+                const numS = coreTerm.slice(0, sl).trim();
+                const denS = coreTerm.slice(sl + 1).trim();
+                let fracTex = `\\dfrac{${operandToTex(numS)}}{${operandToTex(denS)}}`;
+                if (mulM) {
+                  const opSym = mulM[1] === '×' ? '\\times' : '\\cdot';
+                  fracTex += ` ${opSym} ${operandToTex(mulM[2])}`;
+                }
+                latexPieces.push(fracTex);
+              } else {
+                latexPieces.push(operandToTex(part));
+              }
+            }
+
+            const eqTex = latexPieces.join(' ');
+            const effStart = start + leadPrefix.length;
+            const effEnd = end - trailSuffix.length;
+            const wrapParens = effStart > cursor && s[effStart - 1] === '(' && effEnd < s.length && s[effEnd] === ')';
+
+            if (wrapParens) {
+              out += restoreInline(s.slice(cursor, effStart - 1));
+              out += onEquation(`\\left(${eqTex}\\right)`);
+              cursor = effEnd + 1;
+              CHAIN_RE.lastIndex = cursor;
+            } else {
+              out += restoreInline(s.slice(cursor, effStart));
+              out += onEquation(eqTex);
+              cursor = effEnd;
+              CHAIN_RE.lastIndex = cursor;
+            }
+          }
+
+          out += restoreInline(s.slice(cursor));
+          return out;
+        }).join('\n');
+      }
+
       function parseSectionContent(rawText, sectionMeta, revisionCollector) {
         const tokens = [];
         const hold = (html) => {
@@ -1396,6 +1626,16 @@
         text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, tex, offset, fullStr) => replaceDisplayMathBlock(tex, offset, fullStr));
         text = text.replace(/\\\[([\s\S]+?)\\\]/g, (_, tex, offset, fullStr) => replaceDisplayMathBlock(tex, offset, fullStr));
         text = text.replace(/\\begin\{(equation\*?|align\*?|aligned|alignat\*?|alignedat|flalign\*?|gather\*?|gathered|cases|dcases|rcases|drcases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix|array|subarray|split|multline\*?|eqnarray\*?|CD)\}([\s\S]+?)\\end\{\1\}/g, (full, _env, _body, offset, fullStr) => replaceDisplayMathBlock(full, offset, fullStr));
+
+        // 3b. Extract Bengali-mixed fraction equations (e.g. "(দশা পার্থক্য / $2\pi$ = পথ পার্থক্য / $\lambda$ = সময় পার্থক্য / $T$)", "বেগ = সরণ / সময়")
+        // ONLY triggers inside active equations (=, ≠, ≈, ≡, ∝) so normal text '/' meaning 'or' (বেগ / দ্রুতি, কম্পাঙ্ক / $f$, Difference / $\Delta$) stays untouched!
+        if (state.settings.smartMath) {
+          text = extractBengaliFractionEquations(text, (tex) => {
+            const rendered = renderKatexSafe(tex, false);
+            revisionCollector.formulas.push({ html: rendered, secId: sectionMeta.id, secBadge: sectionMeta.badge });
+            return hold(rendered);
+          });
+        }
 
         // 4. Extract Explicit Inline LaTeX: \(...\) and $...$
         text = text.replace(/\\\(([\s\S]+?)\\\)/g, (_, tex) => {
@@ -3216,8 +3456,12 @@
               const compact = candidate.replace(/\s+/g, '');
               // Reject common non-math slash abbreviations (a/c, w/o, n/a, c/o, i/o, s/o)
               const isSlashAbbr = /^(?:a\/c|w\/o|n\/a|i\/o|c\/o|s\/o|d\/o)$/i.test(compact);
-              // Reject bare lowercase 3-letter English slash pairs without math markers (e.g. car/bus)
-              const isLowerSlashWords = /^[a-z]{3}\/[a-z]{3}$/.test(compact) && !MATH_FUNC_WORDS.has(compact.slice(0, 3)) && !MATH_FUNC_WORDS.has(compact.slice(4));
+              // Reject bare 3-letter lowercase or Title-Case English slash pairs without math markers (e.g. car/bus, Air/Gas, Dry/Wet)
+              const isLowerSlashWords = /^(?:[a-z]{3}\/[a-z]{3}|[A-Z][a-z]{2}\/[A-Z][a-z]{2})$/.test(compact) &&
+                !MATH_FUNC_WORDS.has(compact.slice(0, 3).toLowerCase()) &&
+                !MATH_FUNC_WORDS.has(compact.slice(4).toLowerCase()) &&
+                !KNOWN_MATH_IDENTIFIERS.has(compact.slice(0, 3)) &&
+                !KNOWN_MATH_IDENTIFIERS.has(compact.slice(4));
               // Reject hyphenated English words if '-' slipped inside candidate
               const isHyphenProse = /\b[a-z]{2,}-[a-z]{2,}\b/.test(candidate);
               // Reject bare single-letter + hyphen-word or prose
