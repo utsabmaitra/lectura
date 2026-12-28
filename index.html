@@ -3172,6 +3172,7 @@
         s = s.replace(/\^[−–]/g, '^-');
         s = s.replace(/\b(?:https?:\/\/|www\.)[^\s<>()]+/gi, m => holdRaw(m));
         s = s.replace(/\b\d{1,4}\/\d{1,2}\/\d{2,4}\b/g, m => holdRaw(m));
+        s = s.replace(/(^|[^০-৯\u0980-\u09FF])([০-৯]{1,4}\/[০-৯]{1,2}\/[০-৯]{2,4})(?![০-৯\/])/g, (_, pre, tok) => pre + holdRaw(tok));
         // Protect common non-math slash abbreviations (24/7, Q/A, T/F, A/B, P/L, Y/N, M/F, B/W, S/N, I/O, N/A, W/O, C/O, A/C)
         s = s.replace(/(^|[^A-Za-z0-9\/])(24\/7|(?:Q\/A|T\/F|A\/B|P\/L|Y\/N|M\/F|B\/W|S\/N|I\/O|N\/A|W\/O|C\/O|A\/C|D\/C|S\/O|D\/O))(?![A-Za-z0-9\/])/gi,
           (_, pre, tok) => pre + holdRaw(tok)
@@ -3464,11 +3465,27 @@
                 !KNOWN_MATH_IDENTIFIERS.has(compact.slice(4));
               // Reject hyphenated English words if '-' slipped inside candidate
               const isHyphenProse = /\b[a-z]{2,}-[a-z]{2,}\b/.test(candidate);
+              // Reject bare Bengali-digit slash pairs in plain prose (e.g. মোট ১৩/১৪টি, ২/৩ দিন, ১৩/১৪ মাত্রা)
+              // because they denote "or / approximate count"; explicit LaTeX ($১৩/১৪$, \frac{১৩}{১৪}) & equations (x = ১৩/১৪, ১/২ + ১/৩) still stack.
+              const isBareBengaliNumSlash = /^[০-৯]+(?:\.[০-৯]+)?(?:\/[০-৯]+(?:\.[০-৯]+)?)+$/.test(compact);
+              // Reject bare ASCII-digit slash pairs used as prose counts/labels (e.g. মোট 13/14টি, 13/14 টি, 2/3 দিন, 2/3 days, মোট 13/14)
+              const afterSlice = s.slice(rhsEnd);
+              const beforeSlice = s.slice(eCursor, lhsStart);
+              const isAsciiProseSlashRange = /^\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)+$/.test(compact) && (
+                /^-?[\u0980-\u09E5\u09F0-\u09FF]/.test(afterSlice) ||
+                /^\s+(?:টি|টা|খানা|খানি|জন|বার|দিন|মাস|বছর|বৎসর|সপ্তাহ|ঘণ্টা|ঘন্টা|মিনিট|সেকেন্ড|পৃষ্ঠা|পাতা|লাইন|শব্দ|বাক্য|প্রশ্ন|অধ্যায়|অধ্যায়|পর্ব|টাকা|হাজার|লক্ষ|লাখ|কোটি|সাল|তারিখ|রোল|নং|নম্বর|প্রকার|ধরন|রকম|মাত্রা|চরণ|টুকরো|টুকরা|ফোঁটা|ফোটা)(?:র|ের|তে|য়ে|ে|গুলো|গুলি)?(?![\u0980-\u09FF])/.test(afterSlice) ||
+                /^\s+(?:days?|weeks?|months?|years?|hours?|hrs?|mins?|minutes?|secs?|seconds?|people|persons?|times?|pages?|lines?|items?|pieces?|questions?|chapters?|marks?|points?|taka|rupees?|dollars?)\b/i.test(afterSlice) ||
+                /(?:^|[\s(।,;:])(?:মোট|প্রায়|প্রায়|আনুমানিক|কমপক্ষে|সর্বোচ্চ|অন্তত|বয়স|বয়স|রোল|পৃষ্ঠা|তারিখ|সাল|ধারা|অনুচ্ছেদ|নং|নম্বর|পর্ব|অধ্যায়|অধ্যায়|ক্লাস|শ্রেণি|শ্রেণী|total|about|around|age|roll|page|date|no\.?|chapter|class)\s*$/i.test(beforeSlice)
+              );
               // Reject bare single-letter + hyphen-word or prose
-              if (!isSlashAbbr && !isLowerSlashWords && !isHyphenProse) {
+              if (!isSlashAbbr && !isLowerSlashWords && !isHyphenProse && !isBareBengaliNumSlash && !isAsciiProseSlashRange) {
                 exprOut += s.slice(eCursor, lhsStart);
                 exprOut += holdTex(plainMathToLatex(candidate), candidate.length >= 5, candidate);
                 eCursor = rhsEnd;
+                binOpRe.lastIndex = rhsEnd;
+                continue;
+              }
+              if (isBareBengaliNumSlash || isAsciiProseSlashRange) {
                 binOpRe.lastIndex = rhsEnd;
                 continue;
               }
