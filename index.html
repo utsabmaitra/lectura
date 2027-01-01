@@ -15,10 +15,11 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/mhchem.min.js" crossorigin="anonymous"></script>
 
-  <!-- Marked.js (GFM Markdown), DOMPurify (Sanitization), Highlight.js (Code Highlighting) -->
+  <!-- Marked.js (GFM Markdown), DOMPurify (Sanitization), Highlight.js (Code Highlighting), Mermaid.js (Diagrams) -->
   <script defer src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js" crossorigin="anonymous"></script>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -496,11 +497,145 @@
       color: var(--text-secondary);
     }
 
+
+    /* =========================================================================
+       4. DIAGRAM CARDS (Mermaid, SVG, Textbook Math Plots, ASCII) & LIGHTBOX
+       ========================================================================= */
+    .diagram-card {
+      margin: 1.35rem 0;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-elevated);
+      overflow: hidden;
+      box-shadow: 0 2px 10px -3px rgba(0, 0, 0, 0.04);
+    }
+    .diagram-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.48rem 0.85rem;
+      background-color: var(--code-header);
+      border-bottom: 1px solid var(--border-color);
+      font-family: var(--font-ui);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+    .diagram-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
+    .diagram-btn {
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 0.7rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+    .diagram-btn:hover { opacity: 0.85; border-color: var(--accent-primary); }
+    .diagram-btn.active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+    .diagram-stage {
+      padding: 1.2rem 1rem;
+      overflow-x: auto;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 72px;
+      background-color: var(--bg-elevated);
+      transition: background-color 0.2s ease;
+      cursor: zoom-in;
+    }
+    .diagram-stage.paper-canvas {
+      background-color: #FAF8F4 !important;
+      color: #1F2328 !important;
+    }
+    .diagram-stage svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .diagram-ascii-pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      line-height: 1.25;
+      color: var(--text-primary);
+      white-space: pre;
+      text-align: left;
+    }
+    .diagram-source {
+      background-color: var(--code-bg);
+      border-top: 1px solid var(--border-color);
+    }
+    .diagram-source pre {
+      margin: 0;
+      padding: 0.9rem 1.05rem;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      line-height: 1.55;
+      color: var(--code-text);
+    }
+    .diagram-caption {
+      padding: 0.5rem 1rem 0.65rem;
+      text-align: center;
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      font-style: italic;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-color);
+      background-color: var(--bg-subtle);
+    }
+    .diagram-error {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      border-left: 3px solid var(--callout-caution-border);
+      background-color: var(--callout-caution-bg);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 0.78rem;
+      text-align: left;
+    }
+    #diagramLightboxStage {
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    #diagramLightboxStage.dragging { cursor: grabbing; }
+    #diagramLightboxInner {
+      transform-origin: center center;
+      transition: transform 0.08s ease-out;
+    }
+    #diagramLightboxInner svg {
+      max-width: none !important;
+      display: block;
+    }
+    #diagramLightboxStage.paper-canvas {
+      background-color: #FAF8F4 !important;
+      color: #1F2328 !important;
+    }
+
     @media print {
       body { background: #FFFFFF !important; color: #000000 !important; }
-      #topToolbar, #leftSidebar, #revisionDrawer, #focusNavBar, #dropOverlay, #pasteModal, #toastContainer, .no-print {
+      #topToolbar, #leftSidebar, #revisionDrawer, #focusNavBar, #dropOverlay, #pasteModal, #diagramLightbox, #toastContainer, .no-print {
         display: none !important;
       }
+      .diagram-card { break-inside: avoid; border: 1px solid #D1D5DB !important; box-shadow: none !important; }
+      .diagram-card-header, .diagram-source { display: none !important; }
       #mainWrapper { margin: 0 !important; padding: 0 !important; }
       .book-page {
         box-shadow: none !important;
@@ -768,6 +903,7 @@
             <span>✦ GFM Markdown &amp; Tables</span>
             <span>✦ Highlight.js Code</span>
             <span>✦ Smart Bengali/English Physics</span>
+            <span>✦ Diagrams (Mermaid, SVG &amp; Plots)</span>
           </div>
         </div>
       </section>
@@ -866,6 +1002,37 @@
       <div class="text-4xl mb-3">📖</div>
       <h3 class="text-lg font-bold mb-1" style="color: var(--text-primary);">Drop Lecture File(s) Here</h3>
       <p class="text-xs" style="color: var(--text-muted);">Supports .txt, .md, and .tex files</p>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       INTERACTIVE DIAGRAM LIGHTBOX (ZOOM / PAN / PAPER BG / DOWNLOAD SVG)
+       ========================================================================= -->
+  <div id="diagramLightbox" class="hidden fixed inset-0 z-50 flex flex-col bg-black/75 backdrop-blur-sm no-print">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 border-b"
+         style="background-color: var(--bg-elevated); border-color: var(--border-color);">
+      <div class="min-w-0">
+        <span id="lightboxBadge" class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded mr-2"
+              style="background-color: var(--accent-soft); color: var(--accent-primary);">DIAGRAM</span>
+        <span id="lightboxTitle" class="text-xs sm:text-sm font-semibold truncate" style="color: var(--text-primary);">Diagram Preview</span>
+      </div>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <button id="lbZoomOutBtn" type="button" class="diagram-btn px-2.5 py-1 text-xs" title="Zoom Out">−</button>
+        <span id="lbZoomDisplay" class="text-xs font-mono px-1.5" style="color: var(--text-secondary);">100%</span>
+        <button id="lbZoomInBtn" type="button" class="diagram-btn px-2.5 py-1 text-xs" title="Zoom In">+</button>
+        <button id="lbResetBtn" type="button" class="diagram-btn px-2.5 py-1 text-xs" title="Reset Zoom &amp; Pan">Reset</button>
+        <button id="lbPaperBgBtn" type="button" class="diagram-btn px-2.5 py-1 text-xs" title="Toggle Light Paper Canvas">Paper BG</button>
+        <button id="lbDownloadBtn" type="button" class="diagram-btn px-2.5 py-1 text-xs" title="Download SVG">↓ SVG</button>
+        <button id="lbCloseBtn" type="button" class="diagram-btn px-2.5 py-1 text-xs font-bold" title="Close (Esc)">✕</button>
+      </div>
+    </div>
+    <div id="diagramLightboxStage" class="flex-1 overflow-hidden flex items-center justify-center relative"
+         style="background-color: var(--bg-page);">
+      <div id="diagramLightboxInner" class="p-6"></div>
+    </div>
+    <div class="px-4 py-1.5 text-center text-[11px] border-t"
+         style="background-color: var(--bg-elevated); border-color: var(--border-color); color: var(--text-muted);">
+      Scroll to zoom • Drag to pan • Press Esc to close
     </div>
   </div>
 
@@ -1140,6 +1307,925 @@
         return `<div class="code-card"><div class="code-card-header"><span class="uppercase font-semibold tracking-wider">${label}</span><button type="button" class="copy-code-btn px-2 py-0.5 rounded border text-[11px]" style="border-color:var(--border-color);color:var(--text-primary);background:var(--bg-elevated);">Copy</button></div><pre><code class="hljs">${highlighted}</code></pre></div>`;
       }
 
+
+      /* -----------------------------------------------------------------------
+         3b. DIAGRAM ENGINE (Mermaid, Sanitized SVG, Textbook Math Plots, ASCII)
+         ----------------------------------------------------------------------- */
+      let diagramSeq = 0;
+      let mermaidRenderSeq = 0;
+
+      function parseFenceInfo(infoStr) {
+        const raw = String(infoStr || '').trim();
+        if (!raw) return { lang: '', caption: '' };
+        const m = raw.match(/^([A-Za-z0-9_+-]+)(?:\s+([\s\S]+))?$/);
+        if (!m) return { lang: raw.toLowerCase(), caption: '' };
+        const lang = m[1].toLowerCase();
+        let caption = (m[2] || '').trim();
+        const titleAttr = caption.match(/^(?:title|caption)\s*=\s*(?:"([^"]*)"|'([^']*)'|(.+))$/i);
+        if (titleAttr) {
+          caption = (titleAttr[1] || titleAttr[2] || titleAttr[3] || '').trim();
+        }
+        return { lang, caption };
+      }
+
+      function sanitizeSvgDiagram(rawSvg) {
+        let s = String(rawSvg || '').trim();
+        if (!s) return '';
+        if (typeof window.DOMPurify !== 'undefined') {
+          s = window.DOMPurify.sanitize(s, {
+            USE_PROFILES: { svg: true, svgFilters: true },
+            ADD_TAGS: ['title', 'desc'],
+            FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'object', 'embed']
+          });
+        }
+        const host = document.createElement('div');
+        host.innerHTML = s;
+        const svgEl = host.querySelector('svg');
+        if (!svgEl) return '';
+        if (!svgEl.getAttribute('xmlns')) {
+          svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        }
+        // Ensure responsive scaling while preserving aspect ratio
+        if (!svgEl.getAttribute('viewBox')) {
+          const w = parseFloat(svgEl.getAttribute('width'));
+          const h = parseFloat(svgEl.getAttribute('height'));
+          if (w > 0 && h > 0) svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        }
+        return svgEl.outerHTML;
+      }
+
+      function extractSvgTitle(rawSvg) {
+        const m = String(rawSvg || '').match(/<title[^>]*>([^<]{1,120})<\/title>/i);
+        return m ? m[1].trim() : '';
+      }
+
+      function extractMermaidTitle(code) {
+        const lines = String(code || '').split('\n');
+        for (const l of lines.slice(0, 6)) {
+          const m = l.trim().match(/^%%\s*(?:title|caption)\s*[:：]\s*(.+)$/i);
+          if (m) return m[1].trim();
+        }
+        return '';
+      }
+
+      /* --- Safe Recursive-Descent Math Expression Parser (Zero eval, CSP-Safe) --- */
+      function compileMathExpr(rawExpr) {
+        let expr = String(rawExpr || '')
+          .trim()
+          .replace(/^[A-Za-z](?:\([A-Za-z]\))?\s*=\s*/, '')
+          .replace(/[−–]/g, '-')
+          .replace(/×/g, '*')
+          .replace(/÷/g, '/')
+          .replace(/π/g, 'pi');
+
+        const tokens = [];
+        let i = 0;
+        while (i < expr.length) {
+          const ch = expr[i];
+          if (/\s/.test(ch)) { i++; continue; }
+          if (/[0-9.]/.test(ch)) {
+            const m = expr.slice(i).match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
+            if (!m) break;
+            tokens.push({ t: 'num', v: parseFloat(m[0]) });
+            i += m[0].length;
+            continue;
+          }
+          if (/[A-Za-z_]/.test(ch)) {
+            const m = expr.slice(i).match(/^[A-Za-z_][A-Za-z0-9_]*/);
+            tokens.push({ t: 'id', v: m[0] });
+            i += m[0].length;
+            continue;
+          }
+          if ('+-*/^(),'.includes(ch)) {
+            tokens.push({ t: 'op', v: ch });
+            i++;
+            continue;
+          }
+          i++;
+        }
+
+        // Insert implicit multiplication: 2x, 2(x+1), (x+1)(x-1), x sin(x), pi x
+        const FUNCS = {
+          sin: Math.sin, cos: Math.cos, tan: Math.tan,
+          asin: Math.asin, acos: Math.acos, atan: Math.atan,
+          sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+          sqrt: Math.sqrt, cbrt: Math.cbrt, abs: Math.abs,
+          ln: Math.log, log: Math.log10, log10: Math.log10, log2: Math.log2,
+          exp: Math.exp, floor: Math.floor, ceil: Math.ceil, sign: Math.sign
+        };
+        const CONSTS = { pi: Math.PI, e: Math.E };
+
+        const normalized = [];
+        for (let k = 0; k < tokens.length; k++) {
+          const cur = tokens[k];
+          if (normalized.length > 0) {
+            const prev = normalized[normalized.length - 1];
+            const prevIsVal = prev.t === 'num' || (prev.t === 'id' && !FUNCS[prev.v.toLowerCase()]) || (prev.t === 'op' && prev.v === ')');
+            const curIsStart = cur.t === 'num' || cur.t === 'id' || (cur.t === 'op' && cur.v === '(');
+            if (prevIsVal && curIsStart) {
+              normalized.push({ t: 'op', v: '*' });
+            }
+          }
+          normalized.push(cur);
+        }
+
+        let pos = 0;
+        const peek = () => normalized[pos] || null;
+        const consume = () => normalized[pos++];
+
+        function parseAdd() {
+          let node = parseMul();
+          while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) {
+            const op = consume().v;
+            const right = parseMul();
+            const left = node;
+            node = op === '+' ? (x) => left(x) + right(x) : (x) => left(x) - right(x);
+          }
+          return node;
+        }
+
+        function parseMul() {
+          let node = parseUnary();
+          while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')) {
+            const op = consume().v;
+            const right = parseUnary();
+            const left = node;
+            node = op === '*' ? (x) => left(x) * right(x) : (x) => left(x) / right(x);
+          }
+          return node;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')) {
+            const op = consume().v;
+            const inner = parseUnary();
+            return op === '-' ? (x) => -inner(x) : inner;
+          }
+          return parsePow();
+        }
+
+        function parsePow() {
+          let base = parsePrimary();
+          if (peek() && peek().t === 'op' && peek().v === '^') {
+            consume();
+            const exp = parseUnary();
+            const b = base;
+            return (x) => Math.pow(b(x), exp(x));
+          }
+          return base;
+        }
+
+        function parsePrimary() {
+          const tok = peek();
+          if (!tok) return () => NaN;
+          if (tok.t === 'num') {
+            consume();
+            const val = tok.v;
+            return () => val;
+          }
+          if (tok.t === 'op' && tok.v === '(') {
+            consume();
+            const inner = parseAdd();
+            if (peek() && peek().t === 'op' && peek().v === ')') consume();
+            return inner;
+          }
+          if (tok.t === 'id') {
+            consume();
+            const lower = tok.v.toLowerCase();
+            if (FUNCS[lower]) {
+              const fn = FUNCS[lower];
+              if (peek() && peek().t === 'op' && peek().v === '(') {
+                consume();
+                const arg = parseAdd();
+                if (peek() && peek().t === 'op' && peek().v === ')') consume();
+                return (x) => fn(arg(x));
+              }
+              const arg = parseUnary();
+              return (x) => fn(arg(x));
+            }
+            if (Object.prototype.hasOwnProperty.call(CONSTS, lower)) {
+              const cv = CONSTS[lower];
+              return () => cv;
+            }
+            // Any single-letter variable (x, t, V, etc.) maps to the independent axis variable
+            return (x) => x;
+          }
+          consume();
+          return () => NaN;
+        }
+
+        try {
+          const fn = parseAdd();
+          return typeof fn === 'function' ? fn : () => NaN;
+        } catch (e) {
+          return () => NaN;
+        }
+      }
+
+      function nicePlotStep(range, maxTicks) {
+        if (!isFinite(range) || range <= 0) return 1;
+        const rough = range / Math.max(2, maxTicks);
+        const pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
+        const frac = rough / pow10;
+        let nice = 1;
+        if (frac <= 1.2) nice = 1;
+        else if (frac <= 2.5) nice = 2;
+        else if (frac <= 5.5) nice = 5;
+        else nice = 10;
+        return nice * pow10;
+      }
+
+      function formatTickNum(v) {
+        if (Math.abs(v) < 1e-10) return '0';
+        if (Math.abs(v) >= 10000 || (Math.abs(v) > 0 && Math.abs(v) < 0.001)) return v.toExponential(1);
+        return String(Number(v.toFixed(4)));
+      }
+
+      function renderMathPlotSvg(rawSpec, themeName) {
+        const isDark = themeName === 'dark';
+        const isSepia = themeName === 'paper';
+        const palette = {
+          bg: isDark ? '#13161B' : (isSepia ? '#FAF8F4' : '#FFFFFF'),
+          grid: isDark ? '#272E3A' : (isSepia ? '#E5DEC9' : '#E5E7EB'),
+          axis: isDark ? '#9CA3AF' : '#374151',
+          text: isDark ? '#E5E7EB' : '#1F2328',
+          muted: isDark ? '#94A3B8' : '#64748B',
+          curves: isDark
+            ? ['#60A5FA', '#F87171', '#4ADE80', '#FBBF24', '#C084FC', '#2DD4BF']
+            : ['#2563EB', '#DC2626', '#15803D', '#B45309', '#7C3AED', '#0F766E']
+        };
+
+        const cfg = {
+          title: '',
+          xlabel: 'x',
+          ylabel: 'y',
+          xmin: -10,
+          xmax: 10,
+          ymin: null,
+          ymax: null,
+          grid: true,
+          curves: [],
+          shades: [],
+          points: [],
+          lines: [],
+          vectors: [],
+          polygons: [],
+          labels: []
+        };
+
+        const rawLines = String(rawSpec || '').split('\n');
+        rawLines.forEach((rawLine) => {
+          const line = rawLine.trim();
+          if (!line || line.startsWith('#') || line.startsWith('//')) return;
+          const colonIdx = line.indexOf(':');
+          if (colonIdx === -1) {
+            // Bare expression line -> treat as a curve
+            cfg.curves.push({ expr: line, label: line, color: '', dashed: false });
+            return;
+          }
+          const key = line.slice(0, colonIdx).trim().toLowerCase();
+          const val = line.slice(colonIdx + 1).trim();
+          const parts = val.split('|').map(p => p.trim());
+
+          if (key === 'title' || key === 'caption') {
+            cfg.title = val;
+          } else if (key === 'xlabel' || key === 'x-label') {
+            cfg.xlabel = val;
+          } else if (key === 'ylabel' || key === 'y-label') {
+            cfg.ylabel = val;
+          } else if (key === 'x' || key === 'xrange' || key === 'xlim') {
+            const nums = val.split(/[,:\s]+/).map(Number).filter(n => isFinite(n));
+            if (nums.length >= 2 && nums[1] > nums[0]) { cfg.xmin = nums[0]; cfg.xmax = nums[1]; }
+          } else if (key === 'y' || key === 'yrange' || key === 'ylim') {
+            const nums = val.split(/[,:\s]+/).map(Number).filter(n => isFinite(n));
+            if (nums.length >= 2 && nums[1] > nums[0]) { cfg.ymin = nums[0]; cfg.ymax = nums[1]; }
+          } else if (key === 'grid') {
+            cfg.grid = !/^(false|no|0|off)$/i.test(val);
+          } else if (key === 'curve' || key === 'fn' || key === 'func' || key === 'function') {
+            const expr = parts[0] || '';
+            if (!expr) return;
+            const styleStr = (parts[3] || '').toLowerCase();
+            cfg.curves.push({
+              expr,
+              label: parts[1] || '',
+              color: parts[2] || '',
+              dashed: /dash|dot/.test(styleStr)
+            });
+          } else if (key === 'shade' || key === 'area' || key === 'integral') {
+            const expr = parts[0] || '';
+            const bounds = (parts[1] || '').split(/[,:\s]+/).map(Number).filter(n => isFinite(n));
+            if (expr && bounds.length >= 2) {
+              cfg.shades.push({ expr, x1: Math.min(bounds[0], bounds[1]), x2: Math.max(bounds[0], bounds[1]), color: parts[2] || '' });
+            }
+          } else if (key === 'point' || key === 'pt') {
+            const coords = (parts[0] || '').replace(/[()]/g, '').split(/[,\s]+/).map(Number).filter(n => isFinite(n));
+            if (coords.length >= 2) {
+              cfg.points.push({ x: coords[0], y: coords[1], label: parts[1] || '', color: parts[2] || '' });
+            }
+          } else if (key === 'line' || key === 'segment' || key === 'vector' || key === 'arrow') {
+            const arrowParts = (parts[0] || '').split(/->|→/);
+            if (arrowParts.length === 2) {
+              const p1 = arrowParts[0].replace(/[()]/g, '').split(/[,\s]+/).map(Number).filter(n => isFinite(n));
+              const p2 = arrowParts[1].replace(/[()]/g, '').split(/[,\s]+/).map(Number).filter(n => isFinite(n));
+              if (p1.length >= 2 && p2.length >= 2) {
+                const item = {
+                  x1: p1[0], y1: p1[1], x2: p2[0], y2: p2[1],
+                  label: parts[1] || '',
+                  color: parts[2] || '',
+                  dashed: /dash|dot/i.test(parts[3] || '')
+                };
+                if (key === 'vector' || key === 'arrow') cfg.vectors.push(item);
+                else cfg.lines.push(item);
+              }
+            }
+          } else if (key === 'polygon' || key === 'poly' || key === 'cycle') {
+            const pts = [];
+            const ptRe = /\(?\s*([+-]?\d*\.?\d+)\s*,\s*([+-]?\d*\.?\d+)\s*\)?/g;
+            let pm;
+            while ((pm = ptRe.exec(parts[0] || '')) !== null) {
+              pts.push([parseFloat(pm[1]), parseFloat(pm[2])]);
+            }
+            if (pts.length >= 3) {
+              cfg.polygons.push({ pts, label: parts[1] || '', color: parts[2] || '' });
+            }
+          } else if (key === 'label' || key === 'text' || key === 'note') {
+            const coords = (parts[0] || '').replace(/[()]/g, '').split(/[,\s]+/).map(Number).filter(n => isFinite(n));
+            if (coords.length >= 2 && parts[1]) {
+              cfg.labels.push({ x: coords[0], y: coords[1], text: parts[1], color: parts[2] || '' });
+            }
+          }
+        });
+
+        // Sample curves & auto-compute Y range if not explicitly provided
+        const SAMPLES = 360;
+        const sampledCurves = cfg.curves.map((c, idx) => {
+          const fn = compileMathExpr(c.expr);
+          const color = c.color || palette.curves[idx % palette.curves.length];
+          const pts = [];
+          for (let s = 0; s <= SAMPLES; s++) {
+            const x = cfg.xmin + ((cfg.xmax - cfg.xmin) * s) / SAMPLES;
+            let y = NaN;
+            try { y = fn(x); } catch (e) { y = NaN; }
+            pts.push({ x, y: isFinite(y) ? y : NaN });
+          }
+          return Object.assign({}, c, { color, fn, pts });
+        });
+
+        if (cfg.ymin === null || cfg.ymax === null) {
+          const ys = [];
+          sampledCurves.forEach(c => c.pts.forEach(p => { if (isFinite(p.y) && Math.abs(p.y) < 1e6) ys.push(p.y); }));
+          cfg.points.forEach(p => ys.push(p.y));
+          cfg.lines.forEach(l => { ys.push(l.y1, l.y2); });
+          cfg.vectors.forEach(v => { ys.push(v.y1, v.y2); });
+          cfg.polygons.forEach(pg => pg.pts.forEach(pt => ys.push(pt[1])));
+          if (ys.length > 0) {
+            let lo = Math.min(...ys);
+            let hi = Math.max(...ys);
+            if (Math.abs(hi - lo) < 1e-6) { lo -= 5; hi += 5; }
+            const pad = (hi - lo) * 0.12;
+            cfg.ymin = cfg.ymin !== null ? cfg.ymin : lo - pad;
+            cfg.ymax = cfg.ymax !== null ? cfg.ymax : hi + pad;
+          } else {
+            cfg.ymin = -10;
+            cfg.ymax = 10;
+          }
+        }
+
+        const W = 680;
+        const hasLegend = sampledCurves.some(c => c.label) || cfg.polygons.some(pg => pg.label);
+        const H = cfg.title ? (hasLegend ? 450 : 418) : (hasLegend ? 420 : 390);
+        const padL = 62, padR = 28, padT = cfg.title ? 46 : 24, padB = hasLegend ? 84 : 52;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const xSpan = cfg.xmax - cfg.xmin || 1;
+        const ySpan = cfg.ymax - cfg.ymin || 1;
+        const toSvgX = (x) => padL + ((x - cfg.xmin) / xSpan) * plotW;
+        const toSvgY = (y) => padT + ((cfg.ymax - y) / ySpan) * plotH;
+        const uid = `plt${++diagramSeq}`;
+
+        const svgParts = [];
+        svgParts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="font-family: 'Inter', 'Hind Siliguri', sans-serif; background: ${palette.bg}; border-radius: 8px;">`);
+        svgParts.push(`<defs>
+          <clipPath id="${uid}-clip"><rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}"/></clipPath>
+          <marker id="${uid}-axis-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="${palette.axis}"/>
+          </marker>`);
+        cfg.vectors.forEach((v, idx) => {
+          const vc = v.color || palette.curves[(idx + 1) % palette.curves.length];
+          svgParts.push(`<marker id="${uid}-vec-${idx}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="${escapeHtml(vc)}"/>
+          </marker>`);
+        });
+        svgParts.push(`</defs>`);
+
+        // Title
+        if (cfg.title) {
+          svgParts.push(`<text x="${W / 2}" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="${palette.text}">${escapeHtml(cfg.title)}</text>`);
+        }
+
+        // Plot background border
+        svgParts.push(`<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="${palette.grid}" stroke-width="1"/>`);
+
+        // Ticks & Grid
+        const xStep = nicePlotStep(xSpan, 8);
+        const yStep = nicePlotStep(ySpan, 6);
+        const xStart = Math.ceil(cfg.xmin / xStep) * xStep;
+        const yStart = Math.ceil(cfg.ymin / yStep) * yStep;
+
+        for (let xv = xStart; xv <= cfg.xmax + xStep * 1e-6; xv += xStep) {
+          const sx = toSvgX(xv);
+          if (sx < padL - 0.5 || sx > padL + plotW + 0.5) continue;
+          if (cfg.grid) {
+            svgParts.push(`<line x1="${sx.toFixed(1)}" y1="${padT}" x2="${sx.toFixed(1)}" y2="${padT + plotH}" stroke="${palette.grid}" stroke-width="1"/>`);
+          }
+          svgParts.push(`<line x1="${sx.toFixed(1)}" y1="${padT + plotH}" x2="${sx.toFixed(1)}" y2="${padT + plotH + 5}" stroke="${palette.axis}" stroke-width="1"/>`);
+          svgParts.push(`<text x="${sx.toFixed(1)}" y="${padT + plotH + 18}" text-anchor="middle" font-size="10.5" fill="${palette.muted}">${escapeHtml(formatTickNum(xv))}</text>`);
+        }
+
+        for (let yv = yStart; yv <= cfg.ymax + yStep * 1e-6; yv += yStep) {
+          const sy = toSvgY(yv);
+          if (sy < padT - 0.5 || sy > padT + plotH + 0.5) continue;
+          if (cfg.grid) {
+            svgParts.push(`<line x1="${padL}" y1="${sy.toFixed(1)}" x2="${padL + plotW}" y2="${sy.toFixed(1)}" stroke="${palette.grid}" stroke-width="1"/>`);
+          }
+          svgParts.push(`<line x1="${padL - 5}" y1="${sy.toFixed(1)}" x2="${padL}" y2="${sy.toFixed(1)}" stroke="${palette.axis}" stroke-width="1"/>`);
+          svgParts.push(`<text x="${padL - 9}" y="${(sy + 3.5).toFixed(1)}" text-anchor="end" font-size="10.5" fill="${palette.muted}">${escapeHtml(formatTickNum(yv))}</text>`);
+        }
+
+        // Axes (at y=0 / x=0 if visible, otherwise along plot bottom / left edges)
+        const xAxisY = (cfg.ymin <= 0 && cfg.ymax >= 0) ? toSvgY(0) : padT + plotH;
+        const yAxisX = (cfg.xmin <= 0 && cfg.xmax >= 0) ? toSvgX(0) : padL;
+        svgParts.push(`<line x1="${padL}" y1="${xAxisY.toFixed(1)}" x2="${padL + plotW + 6}" y2="${xAxisY.toFixed(1)}" stroke="${palette.axis}" stroke-width="1.6" marker-end="url(#${uid}-axis-arr)"/>`);
+        svgParts.push(`<line x1="${yAxisX.toFixed(1)}" y1="${padT + plotH}" x2="${yAxisX.toFixed(1)}" y2="${padT - 6}" stroke="${palette.axis}" stroke-width="1.6" marker-end="url(#${uid}-axis-arr)"/>`);
+
+        // Axis labels
+        svgParts.push(`<text x="${padL + plotW / 2}" y="${padT + plotH + 36}" text-anchor="middle" font-size="12" font-weight="600" fill="${palette.text}">${escapeHtml(cfg.xlabel)}</text>`);
+        svgParts.push(`<text x="18" y="${padT + plotH / 2}" text-anchor="middle" font-size="12" font-weight="600" fill="${palette.text}" transform="rotate(-90 18 ${padT + plotH / 2})">${escapeHtml(cfg.ylabel)}</text>`);
+
+        // Clipped plot graphics group
+        svgParts.push(`<g clip-path="url(#${uid}-clip)">`);
+
+        // Shaded regions under curves
+        cfg.shades.forEach((sh, idx) => {
+          const fn = compileMathExpr(sh.expr);
+          const color = sh.color || palette.curves[idx % palette.curves.length];
+          const baseY = (cfg.ymin <= 0 && cfg.ymax >= 0) ? toSvgY(0) : toSvgY(cfg.ymin);
+          const steps = 120;
+          const d = [];
+          for (let s = 0; s <= steps; s++) {
+            const x = sh.x1 + ((sh.x2 - sh.x1) * s) / steps;
+            const y = fn(x);
+            if (!isFinite(y)) continue;
+            const sx = toSvgX(x).toFixed(1);
+            const sy = toSvgY(y).toFixed(1);
+            d.push(d.length === 0 ? `M ${sx} ${baseY.toFixed(1)} L ${sx} ${sy}` : `L ${sx} ${sy}`);
+          }
+          if (d.length > 1) {
+            d.push(`L ${toSvgX(sh.x2).toFixed(1)} ${baseY.toFixed(1)} Z`);
+            svgParts.push(`<path d="${d.join(' ')}" fill="${escapeHtml(color)}" fill-opacity="0.18" stroke="none"/>`);
+          }
+        });
+
+        // Polygons / Cycles
+        cfg.polygons.forEach((pg, idx) => {
+          const color = pg.color || palette.curves[idx % palette.curves.length];
+          const ptsAttr = pg.pts.map(([px, py]) => `${toSvgX(px).toFixed(1)},${toSvgY(py).toFixed(1)}`).join(' ');
+          svgParts.push(`<polygon points="${ptsAttr}" fill="${escapeHtml(color)}" fill-opacity="0.14" stroke="${escapeHtml(color)}" stroke-width="2"/>`);
+        });
+
+        // Reference lines / segments
+        cfg.lines.forEach((ln, idx) => {
+          const color = ln.color || palette.muted;
+          const dash = ln.dashed ? ' stroke-dasharray="5,4"' : '';
+          const x1 = toSvgX(ln.x1), y1 = toSvgY(ln.y1), x2 = toSvgX(ln.x2), y2 = toSvgY(ln.y2);
+          svgParts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${escapeHtml(color)}" stroke-width="1.8"${dash}/>`);
+          if (ln.label) {
+            svgParts.push(`<text x="${((x1 + x2) / 2 + 6).toFixed(1)}" y="${((y1 + y2) / 2 - 6).toFixed(1)}" font-size="11" font-weight="600" fill="${escapeHtml(color)}">${escapeHtml(ln.label)}</text>`);
+          }
+        });
+
+        // Curves (with asymptote jump splitting)
+        sampledCurves.forEach((c) => {
+          const segs = [];
+          let cur = [];
+          let prevY = null;
+          for (const p of c.pts) {
+            if (!isFinite(p.y) || Math.abs(p.y) > Math.max(Math.abs(cfg.ymax), Math.abs(cfg.ymin), 10) * 50) {
+              if (cur.length > 1) segs.push(cur);
+              cur = [];
+              prevY = null;
+              continue;
+            }
+            if (prevY !== null && Math.abs(p.y - prevY) > ySpan * 4) {
+              if (cur.length > 1) segs.push(cur);
+              cur = [];
+            }
+            cur.push(`${toSvgX(p.x).toFixed(1)},${toSvgY(p.y).toFixed(1)}`);
+            prevY = p.y;
+          }
+          if (cur.length > 1) segs.push(cur);
+          const dash = c.dashed ? ' stroke-dasharray="6,4"' : '';
+          segs.forEach((seg) => {
+            svgParts.push(`<polyline points="${seg.join(' ')}" fill="none" stroke="${escapeHtml(c.color)}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"${dash}/>`);
+          });
+        });
+
+        // Vectors
+        cfg.vectors.forEach((v, idx) => {
+          const color = v.color || palette.curves[(idx + 1) % palette.curves.length];
+          const x1 = toSvgX(v.x1), y1 = toSvgY(v.y1), x2 = toSvgX(v.x2), y2 = toSvgY(v.y2);
+          svgParts.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${escapeHtml(color)}" stroke-width="2.4" marker-end="url(#${uid}-vec-${idx})"/>`);
+          if (v.label) {
+            svgParts.push(`<text x="${((x1 + x2) / 2 + 8).toFixed(1)}" y="${((y1 + y2) / 2 - 8).toFixed(1)}" font-size="11.5" font-weight="700" fill="${escapeHtml(color)}">${escapeHtml(v.label)}</text>`);
+          }
+        });
+
+        svgParts.push(`</g>`);
+
+        // Points & Labels (drawn above clip edge so labels aren't harshly cut off)
+        cfg.points.forEach((pt, idx) => {
+          const color = pt.color || palette.curves[idx % palette.curves.length];
+          const sx = toSvgX(pt.x), sy = toSvgY(pt.y);
+          svgParts.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="4.5" fill="${escapeHtml(color)}" stroke="${palette.bg}" stroke-width="1.6"/>`);
+          if (pt.label) {
+            svgParts.push(`<text x="${(sx + 8).toFixed(1)}" y="${(sy - 7).toFixed(1)}" font-size="11.5" font-weight="600" fill="${palette.text}">${escapeHtml(pt.label)}</text>`);
+          }
+        });
+
+        cfg.labels.forEach((lb) => {
+          const sx = toSvgX(lb.x), sy = toSvgY(lb.y);
+          svgParts.push(`<text x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" font-size="11.5" font-weight="600" fill="${escapeHtml(lb.color || palette.text)}">${escapeHtml(lb.text)}</text>`);
+        });
+
+        // Legend row
+        if (hasLegend) {
+          const legendItems = [
+            ...sampledCurves.filter(c => c.label).map(c => ({ label: c.label, color: c.color, dashed: c.dashed })),
+            ...cfg.polygons.filter(pg => pg.label).map((pg, idx) => ({ label: pg.label, color: pg.color || palette.curves[idx % palette.curves.length], dashed: false }))
+          ];
+          const ly = H - 18;
+          const itemW = Math.min(200, Math.floor((W - 40) / Math.max(1, legendItems.length)));
+          const totalW = itemW * legendItems.length;
+          let lx = (W - totalW) / 2;
+          legendItems.forEach((item) => {
+            const dash = item.dashed ? ' stroke-dasharray="4,3"' : '';
+            svgParts.push(`<line x1="${lx.toFixed(1)}" y1="${ly - 4}" x2="${(lx + 18).toFixed(1)}" y2="${ly - 4}" stroke="${escapeHtml(item.color)}" stroke-width="2.5"${dash}/>`);
+            svgParts.push(`<text x="${(lx + 24).toFixed(1)}" y="${ly}" font-size="11" fill="${palette.text}">${escapeHtml(item.label)}</text>`);
+            lx += itemW;
+          });
+        }
+
+        svgParts.push(`</svg>`);
+        return svgParts.join('');
+      }
+
+      function renderDiagramCard(type, rawCode, caption, sectionMeta, revisionCollector) {
+        const id = `diag-${++diagramSeq}`;
+        let finalCaption = (caption || '').trim();
+        let stageHtml = '';
+        let badgeLabel = 'DIAGRAM';
+        let canDownloadSvg = true;
+
+        if (type === 'mermaid') {
+          badgeLabel = 'MERMAID';
+          if (!finalCaption) finalCaption = extractMermaidTitle(rawCode);
+          stageHtml = `<div class="mermaid-host text-xs" style="color:var(--text-muted);">Rendering diagram...</div>`;
+        } else if (type === 'svg') {
+          badgeLabel = 'SVG DIAGRAM';
+          if (!finalCaption) finalCaption = extractSvgTitle(rawCode);
+          const cleanSvg = sanitizeSvgDiagram(rawCode);
+          stageHtml = cleanSvg || `<div class="diagram-error">Invalid or empty SVG diagram.</div>`;
+        } else if (type === 'plot') {
+          badgeLabel = 'GRAPH / PLOT';
+          const titleM = String(rawCode || '').match(/^\s*(?:title|caption)\s*:\s*(.+)$/im);
+          if (!finalCaption && titleM) finalCaption = titleM[1].trim();
+          stageHtml = renderMathPlotSvg(rawCode, state.settings.theme);
+        } else {
+          badgeLabel = 'DIAGRAM';
+          canDownloadSvg = false;
+          stageHtml = `<pre class="diagram-ascii-pre">${escapeHtml(rawCode)}</pre>`;
+        }
+
+        if (revisionCollector && Array.isArray(revisionCollector.diagrams)) {
+          revisionCollector.diagrams.push({
+            id,
+            type: badgeLabel,
+            title: finalCaption || `${badgeLabel} (${sectionMeta.badge})`,
+            secId: sectionMeta.id,
+            secBadge: sectionMeta.badge
+          });
+        }
+
+        const headerTitleHtml = finalCaption
+          ? `<span class="font-medium truncate" style="color:var(--text-primary);">${escapeHtml(finalCaption)}</span>`
+          : '';
+        const dlBtnHtml = canDownloadSvg
+          ? `<button type="button" class="diagram-btn diag-download-btn" title="Download SVG">↓ SVG</button>`
+          : '';
+        const paperBtnHtml = (type === 'svg' || type === 'mermaid')
+          ? `<button type="button" class="diagram-btn diag-paper-btn" title="Toggle Light Paper Canvas">Paper BG</button>`
+          : '';
+
+        return `<figure id="${id}" class="diagram-card no-math" data-diagram-type="${type}" data-diagram-title="${escapeHtml(finalCaption || badgeLabel)}">` +
+          `<div class="diagram-card-header no-print">` +
+            `<div class="flex items-center gap-2 min-w-0">` +
+              `<span class="uppercase font-bold tracking-wider px-1.5 py-0.5 rounded text-[10px]" style="background:var(--accent-soft);color:var(--accent-primary);">${badgeLabel}</span>` +
+              headerTitleHtml +
+            `</div>` +
+            `<div class="diagram-card-actions">` +
+              paperBtnHtml +
+              `<button type="button" class="diagram-btn diag-source-btn" title="Toggle Source Code">&lt;/&gt;</button>` +
+              `<button type="button" class="diagram-btn diag-copy-btn" title="Copy Diagram Source">Copy</button>` +
+              dlBtnHtml +
+              `<button type="button" class="diagram-btn diag-zoom-btn" title="Expand / Zoom">⤢</button>` +
+            `</div>` +
+          `</div>` +
+          `<div class="diagram-stage">${stageHtml}</div>` +
+          `<div class="diagram-source hidden"><pre><code class="diagram-raw-src">${escapeHtml(rawCode)}</code></pre></div>` +
+          (finalCaption ? `<figcaption class="diagram-caption">${escapeHtml(finalCaption)}</figcaption>` : '') +
+        `</figure>`;
+      }
+
+      function getMermaidConfigForTheme(themeName) {
+        const fontStack = "'Inter', 'Hind Siliguri', system-ui, sans-serif";
+        if (themeName === 'dark') {
+          return {
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: 'base',
+            fontFamily: fontStack,
+            flowchart: { htmlLabels: true, curve: 'basis' },
+            themeVariables: {
+              darkMode: true,
+              background: '#13161B',
+              primaryColor: '#1E293B',
+              primaryTextColor: '#E5E7EB',
+              primaryBorderColor: '#60A5FA',
+              secondaryColor: '#1F2937',
+              secondaryTextColor: '#E5E7EB',
+              secondaryBorderColor: '#F2A65A',
+              tertiaryColor: '#1D232D',
+              tertiaryTextColor: '#E5E7EB',
+              lineColor: '#94A3B8',
+              textColor: '#E5E7EB',
+              mainBkg: '#1A1F27',
+              nodeBorder: '#60A5FA',
+              clusterBkg: '#161B22',
+              clusterBorder: '#394354',
+              edgeLabelBackground: '#13161B',
+              fontFamily: fontStack
+            }
+          };
+        }
+        if (themeName === 'light') {
+          return {
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: 'base',
+            fontFamily: fontStack,
+            flowchart: { htmlLabels: true, curve: 'basis' },
+            themeVariables: {
+              darkMode: false,
+              background: '#FFFFFF',
+              primaryColor: '#EFF6FF',
+              primaryTextColor: '#111827',
+              primaryBorderColor: '#1D4ED8',
+              secondaryColor: '#ECFDF5',
+              secondaryTextColor: '#111827',
+              secondaryBorderColor: '#0F766E',
+              tertiaryColor: '#F5F3FF',
+              tertiaryTextColor: '#111827',
+              lineColor: '#4B5563',
+              textColor: '#111827',
+              mainBkg: '#F9FAFB',
+              nodeBorder: '#1D4ED8',
+              clusterBkg: '#F3F4F6',
+              clusterBorder: '#D1D5DB',
+              edgeLabelBackground: '#FFFFFF',
+              fontFamily: fontStack
+            }
+          };
+        }
+        // Default: Warm Sepia / Paper
+        return {
+          startOnLoad: false,
+          securityLevel: 'strict',
+          theme: 'base',
+          fontFamily: fontStack,
+          flowchart: { htmlLabels: true, curve: 'basis' },
+          themeVariables: {
+            darkMode: false,
+            background: '#FAF8F4',
+            primaryColor: '#F1F5FA',
+            primaryTextColor: '#1F2328',
+            primaryBorderColor: '#254162',
+            secondaryColor: '#FDF7EB',
+            secondaryTextColor: '#1F2328',
+            secondaryBorderColor: '#9A3B26',
+            tertiaryColor: '#EFF8F3',
+            tertiaryTextColor: '#1F2328',
+            lineColor: '#47505B',
+            textColor: '#1F2328',
+            mainBkg: '#F5F1E9',
+            nodeBorder: '#254162',
+            clusterBkg: '#EDE8DC',
+            clusterBorder: '#CFC4B0',
+            edgeLabelBackground: '#FAF8F4',
+            fontFamily: fontStack
+          }
+        };
+      }
+
+      function serializeAndDownloadSvg(svgEl, filenameBase) {
+        if (!svgEl) { showToast('No SVG available to download'); return; }
+        const clone = svgEl.cloneNode(true);
+        if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        const xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+        const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const safeName = String(filenameBase || 'lectura-diagram')
+          .replace(/[^\w\u0980-\u09FF-]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .slice(0, 60) || 'lectura-diagram';
+        a.href = url;
+        a.download = `${safeName}.svg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Downloaded ${safeName}.svg`);
+      }
+
+      /* --- Interactive Diagram Lightbox State & Controls --- */
+      const lightboxState = { scale: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, title: 'Diagram' };
+
+      function applyLightboxTransform() {
+        const inner = document.getElementById('diagramLightboxInner');
+        if (inner) {
+          inner.style.transform = `translate(${lightboxState.tx}px, ${lightboxState.ty}px) scale(${lightboxState.scale})`;
+        }
+        const disp = document.getElementById('lbZoomDisplay');
+        if (disp) disp.textContent = `${Math.round(lightboxState.scale * 100)}%`;
+      }
+
+      function openDiagramLightbox(card) {
+        const stage = card.querySelector('.diagram-stage');
+        const inner = document.getElementById('diagramLightboxInner');
+        const lb = document.getElementById('diagramLightbox');
+        const lbStage = document.getElementById('diagramLightboxStage');
+        if (!stage || !inner || !lb) return;
+
+        lightboxState.scale = 1;
+        lightboxState.tx = 0;
+        lightboxState.ty = 0;
+        lightboxState.title = card.getAttribute('data-diagram-title') || 'Diagram';
+
+        const typeLabel = (card.getAttribute('data-diagram-type') || 'diagram').toUpperCase();
+        document.getElementById('lightboxBadge').textContent = typeLabel;
+        document.getElementById('lightboxTitle').textContent = lightboxState.title;
+
+        inner.innerHTML = stage.innerHTML;
+        const svgEl = inner.querySelector('svg');
+        if (svgEl) {
+          const vb = svgEl.viewBox && svgEl.viewBox.baseVal;
+          if (vb && vb.width > 0 && vb.height > 0 && !svgEl.style.width) {
+            const fitW = Math.min(window.innerWidth * 0.85, Math.max(vb.width, 520));
+            svgEl.style.width = `${Math.round(fitW)}px`;
+            svgEl.style.height = 'auto';
+          }
+        }
+
+        const hasPaper = stage.classList.contains('paper-canvas');
+        lbStage.classList.toggle('paper-canvas', hasPaper);
+        document.getElementById('lbPaperBgBtn').classList.toggle('active', hasPaper);
+        document.getElementById('lbDownloadBtn').classList.toggle('hidden', !svgEl);
+
+        applyLightboxTransform();
+        lb.classList.remove('hidden');
+      }
+
+      function closeDiagramLightbox() {
+        const lb = document.getElementById('diagramLightbox');
+        if (lb) lb.classList.add('hidden');
+      }
+
+      function hydrateDiagrams(container, onlyThemeRefresh) {
+        if (!container) return;
+        const cards = Array.from(container.querySelectorAll('.diagram-card'));
+        if (cards.length === 0) return;
+
+        // Bind card actions once
+        if (!onlyThemeRefresh) {
+          cards.forEach((card) => {
+            const stage = card.querySelector('.diagram-stage');
+            const srcWrap = card.querySelector('.diagram-source');
+            const rawEl = card.querySelector('.diagram-raw-src');
+            const paperBtn = card.querySelector('.diag-paper-btn');
+            const srcBtn = card.querySelector('.diag-source-btn');
+            const copyBtn = card.querySelector('.diag-copy-btn');
+            const dlBtn = card.querySelector('.diag-download-btn');
+            const zoomBtn = card.querySelector('.diag-zoom-btn');
+
+            if (paperBtn && stage) {
+              paperBtn.addEventListener('click', () => {
+                const active = stage.classList.toggle('paper-canvas');
+                paperBtn.classList.toggle('active', active);
+              });
+            }
+            if (srcBtn && srcWrap) {
+              srcBtn.addEventListener('click', () => {
+                const hidden = srcWrap.classList.toggle('hidden');
+                srcBtn.classList.toggle('active', !hidden);
+              });
+            }
+            if (copyBtn && rawEl) {
+              copyBtn.addEventListener('click', () => {
+                const ta = document.createElement('textarea');
+                ta.value = rawEl.textContent;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                ta.remove();
+                copyBtn.textContent = 'Copied!';
+                setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+              });
+            }
+            if (dlBtn && stage) {
+              dlBtn.addEventListener('click', () => {
+                serializeAndDownloadSvg(stage.querySelector('svg'), card.getAttribute('data-diagram-title'));
+              });
+            }
+            if (zoomBtn) {
+              zoomBtn.addEventListener('click', () => openDiagramLightbox(card));
+            }
+            if (stage) {
+              stage.addEventListener('dblclick', () => openDiagramLightbox(card));
+            }
+          });
+        }
+
+        // Re-render textbook math plots for current theme
+        cards.filter(c => c.getAttribute('data-diagram-type') === 'plot').forEach((card) => {
+          const stage = card.querySelector('.diagram-stage');
+          const rawEl = card.querySelector('.diagram-raw-src');
+          if (stage && rawEl) {
+            stage.innerHTML = renderMathPlotSvg(rawEl.textContent, state.settings.theme);
+          }
+        });
+
+        // Render Mermaid diagrams asynchronously with current theme
+        const mermaidCards = cards.filter(c => c.getAttribute('data-diagram-type') === 'mermaid');
+        if (mermaidCards.length === 0) return;
+
+        if (typeof window.mermaid === 'undefined') {
+          mermaidCards.forEach((card) => {
+            const stage = card.querySelector('.diagram-stage');
+            const srcWrap = card.querySelector('.diagram-source');
+            if (stage) {
+              stage.innerHTML = `<div class="diagram-error">Mermaid renderer could not load (offline or CDN blocked). Showing source code below.</div>`;
+            }
+            if (srcWrap) srcWrap.classList.remove('hidden');
+          });
+          return;
+        }
+
+        const runSeq = ++mermaidRenderSeq;
+        try {
+          window.mermaid.initialize(getMermaidConfigForTheme(state.settings.theme));
+        } catch (e) {}
+
+        (async () => {
+          for (let idx = 0; idx < mermaidCards.length; idx++) {
+            if (runSeq !== mermaidRenderSeq) return;
+            const card = mermaidCards[idx];
+            const stage = card.querySelector('.diagram-stage');
+            const rawEl = card.querySelector('.diagram-raw-src');
+            if (!stage || !rawEl || !stage.isConnected) continue;
+            const code = rawEl.textContent.trim();
+            const renderId = `mmd-svg-${runSeq}-${idx}`;
+            try {
+              const res = await window.mermaid.render(renderId, code);
+              if (runSeq !== mermaidRenderSeq || !stage.isConnected) return;
+              stage.innerHTML = (res && res.svg) ? res.svg : '';
+              if (res && typeof res.bindFunctions === 'function') {
+                try { res.bindFunctions(stage); } catch (e) {}
+              }
+            } catch (err) {
+              if (runSeq !== mermaidRenderSeq || !stage.isConnected) return;
+              const msg = (err && (err.message || err.str)) ? String(err.message || err.str) : 'Invalid Mermaid syntax';
+              stage.innerHTML = `<div class="diagram-error"><strong>Mermaid syntax error:</strong> ${escapeHtml(msg)}</div>`;
+              const srcWrap = card.querySelector('.diagram-source');
+              if (srcWrap) srcWrap.classList.remove('hidden');
+              const orphan = document.getElementById(`d${renderId}`);
+              if (orphan) orphan.remove();
+            }
+          }
+        })();
+      }
+
       function restoreTokens(str, tokens) {
         let out = str;
         let iter = 0;
@@ -1347,7 +2433,8 @@
         'এখানে', 'এখন', 'ধরি', 'মনে', 'করি', 'জানি', 'আমরা', 'তুমি', 'এটি', 'এটা', 'এতে',
         'এবং', 'ও', 'বা', 'কিন্তু', 'অথবা', 'কিংবা', 'নাকি',
         'হয়', 'হয়', 'হলে', 'হবে', 'হলো', 'হল', 'ছিল', 'আছে', 'নেই', 'নয়', 'নয়',
-        'বলে', 'বলা', 'করা', 'করে', 'করলে', 'যায়', 'যায়', 'পাওয়া', 'পাওয়া', 'পাই',
+        'বলে', 'বলা', 'করা', 'করে', 'করলে', 'করতে', 'ব্যবহার', 'বসিয়ে', 'বসিয়ে', 'রাখবে', 'রাখো', 'বোঝায়', 'বোঝায়',
+        'যায়', 'যায়', 'পাওয়া', 'পাওয়া', 'পাই',
         'থেকে', 'হতে', 'দিয়ে', 'দিয়ে', 'দ্বারা', 'জন্য', 'অনুযায়ী', 'অনুযায়ী', 'সাপেক্ষে',
         'এর', 'কে', 'তে', 'বনাম', 'বিপরীত', 'সমান', 'বড়', 'বড়', 'ছোট', 'বেশি', 'কম',
         'সূত্র', 'উত্তর', 'প্রশ্ন', 'সমাধান', 'উপসংহার', 'নোট', 'শর্টকাট', 'সংজ্ঞা', 'উদাহরণ', 'লজিক'
@@ -1359,14 +2446,18 @@
       ]);
 
       function extractBengaliFractionEquations(input, onEquation) {
-        const BN_WORD_SRC = '[\\u0980-\\u09E5\\u09F0-\\u09FF]+';
+        const BN_WORD_SRC = '[\\u0980-\\u09E5\\u09F0-\\u09FF]+(?:-[\\u0980-\\u09E5\\u09F0-\\u09FF]+)?';
         const BN_PHRASE_SRC = `${BN_WORD_SRC}(?:[ \\t]+${BN_WORD_SRC}){0,4}`;
         const MATH_PH_SRC = '\\uE00AM\\d+\\uE00B';
         const PLAIN_ATOM_SRC = '(?:[+\\-−]?\\d+(?:\\.\\d+)?%?(?:[A-Za-zα-ωΑ-Ω](?:_[A-Za-z0-9{}]+|\\^[+\\-−]?[A-Za-z0-9]+|[0-9]{1,2})?)?|(?:Δ)?[A-Za-zα-ωΑ-Ω](?:_[A-Za-z0-9{}]+|\\^[+\\-−]?[A-Za-z0-9]+|[0-9]{1,2}|[′\'])?)';
-        const OPERAND_SRC = `(?:${MATH_PH_SRC}|${BN_PHRASE_SRC}|${PLAIN_ATOM_SRC})`;
+        const ATOM_SRC = `(?:${MATH_PH_SRC}|${BN_PHRASE_SRC}|${PLAIN_ATOM_SRC})`;
+        const ADD_OP_SRC = '(?:[ \\t]+[\\-–][ \\t]+|[ \\t]*[+−][ \\t]*)';
+        const ADD_EXPR_SRC = `${ATOM_SRC}(?:${ADD_OP_SRC}${ATOM_SRC}){0,2}`;
+        const OPERAND_SRC = `(?:\\([ \\t]*${ADD_EXPR_SRC}[ \\t]*\\)|${ADD_EXPR_SRC})`;
         const TRAIL_MUL_SRC = `(?:[ \\t]*[×*·⋅][ \\t]*(?:${MATH_PH_SRC}|${PLAIN_ATOM_SRC}))?`;
-        const TERM_SRC = `(?:${OPERAND_SRC}[ \\t]*\\/[ \\t]*${OPERAND_SRC}${TRAIL_MUL_SRC}|${OPERAND_SRC})`;
+        const TERM_SRC = `${OPERAND_SRC}(?:[ \\t]*\\/[ \\t]*${OPERAND_SRC}${TRAIL_MUL_SRC})?`;
         const CHAIN_RE = new RegExp(`(${TERM_SRC}(?:[ \\t]*[=≠≈≡∝][ \\t]*${TERM_SRC})+)`, 'g');
+        const ADD_OP_SPLIT_RE = /([ \t]+[\-–][ \t]+|[ \t]*[+−][ \t]*)/;
         const HAS_BN_RE = /[\u0980-\u09E5\u09F0-\u09FF]/;
         const SINGLE_SYM_TEX_RE = /^(?:[A-Za-zα-ωΑ-Ω]|\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega))(?:_[A-Za-z0-9{}]+|[0-9])?$/;
         const REL_MAP = { '=': '=', '≠': '\\neq', '≈': '\\approx', '≡': '\\equiv', '∝': '\\propto' };
@@ -1381,8 +2472,37 @@
           return true;
         };
 
+        const unwrapOuterParens = (expr) => {
+          const t = expr.trim();
+          if (t.length >= 2 && t[0] === '(' && t[t.length - 1] === ')') {
+            let depth = 0;
+            let ok = true;
+            for (let i = 0; i < t.length; i++) {
+              if (t[i] === '(') depth++;
+              else if (t[i] === ')') {
+                depth--;
+                if (depth === 0 && i < t.length - 1) { ok = false; break; }
+              }
+            }
+            if (ok && depth === 0) return [t.slice(1, -1).trim(), true];
+          }
+          return [t, false];
+        };
+
+        const isValidOperand = (expr) => {
+          const [inner] = unwrapOuterParens(expr);
+          if (!inner) return false;
+          const segs = inner.split(ADD_OP_SPLIT_RE);
+          for (let i = 0; i < segs.length; i += 2) {
+            const atom = segs[i].trim();
+            if (!atom) return false;
+            if (HAS_BN_RE.test(atom) && !isValidBnPhrase(atom)) return false;
+          }
+          return true;
+        };
+
         const trimLeadingBnStop = (phrase) => {
-          const re = /[\u0980-\u09E5\u09F0-\u09FF]+/g;
+          const re = /[\u0980-\u09E5\u09F0-\u09FF]+(?:-[\u0980-\u09E5\u09F0-\u09FF]+)?/g;
           const toks = [];
           let m;
           while ((m = re.exec(phrase)) !== null) toks.push({ word: m[0], start: m.index, end: m.index + m[0].length });
@@ -1394,7 +2514,7 @@
         };
 
         const trimTrailingBnStop = (phrase) => {
-          const re = /[\u0980-\u09E5\u09F0-\u09FF]+/g;
+          const re = /[\u0980-\u09E5\u09F0-\u09FF]+(?:-[\u0980-\u09E5\u09F0-\u09FF]+)?/g;
           const toks = [];
           let m;
           while ((m = re.exec(phrase)) !== null) toks.push({ word: m[0], start: m.index, end: m.index + m[0].length });
@@ -1403,6 +2523,63 @@
           if (idx < 0) return ['', phrase];
           const cut = toks[idx].end;
           return [phrase.slice(0, cut), phrase.slice(cut)];
+        };
+
+        const trimLeadingOperand = (op) => {
+          if (/^[ \t]*\(/.test(op)) return ['', op];
+          const segs = op.split(ADD_OP_SPLIT_RE);
+          let lead = '';
+          while (segs.length >= 3) {
+            const first = segs[0];
+            if (HAS_BN_RE.test(first)) {
+              const [lp, clean] = trimLeadingBnStop(first);
+              if (!clean.trim() || !isValidBnPhrase(clean)) {
+                lead += first + segs[1];
+                segs.splice(0, 2);
+                continue;
+              }
+              lead += lp;
+              segs[0] = clean;
+              return [lead, segs.join('')];
+            }
+            break;
+          }
+          if (HAS_BN_RE.test(segs[0])) {
+            const [lp, clean] = trimLeadingBnStop(segs[0]);
+            if (!clean.trim()) return [op, ''];
+            lead += lp;
+            segs[0] = clean;
+          }
+          return [lead, segs.join('')];
+        };
+
+        const trimTrailingOperand = (op) => {
+          if (/\)[ \t]*$/.test(op)) return [op, ''];
+          const segs = op.split(ADD_OP_SPLIT_RE);
+          let trail = '';
+          while (segs.length >= 3) {
+            const last = segs[segs.length - 1];
+            if (HAS_BN_RE.test(last)) {
+              const [clean, ts] = trimTrailingBnStop(last);
+              if (!clean.trim() || !isValidBnPhrase(clean)) {
+                trail = segs[segs.length - 2] + last + trail;
+                segs.splice(segs.length - 2, 2);
+                continue;
+              }
+              trail = ts + trail;
+              segs[segs.length - 1] = clean;
+              return [segs.join(''), trail];
+            }
+            break;
+          }
+          const last = segs[segs.length - 1];
+          if (HAS_BN_RE.test(last)) {
+            const [clean, ts] = trimTrailingBnStop(last);
+            if (!clean.trim()) return ['', op];
+            trail = ts + trail;
+            segs[segs.length - 1] = clean;
+          }
+          return [segs.join(''), trail];
         };
 
         return input.split('\n').map((line) => {
@@ -1425,12 +2602,27 @@
             return item ? item.raw : '';
           });
 
-          const operandToTex = (op) => {
-            const t = op.trim();
+          const atomToTex = (atom) => {
+            const t = atom.trim();
             const phM = t.match(/^\uE00AM(\d+)\uE00B$/);
             if (phM) return inlineItems[Number(phM[1])].tex;
             if (HAS_BN_RE.test(t)) return `\\text{${t}}`;
             return plainMathToLatex(t);
+          };
+
+          const operandToTex = (op, stripParens) => {
+            const [inner, hadParens] = unwrapOuterParens(op);
+            const segs = inner.split(ADD_OP_SPLIT_RE);
+            const pieces = [];
+            for (let idx = 0; idx < segs.length; idx++) {
+              if (idx % 2 === 1) {
+                pieces.push(segs[idx].trim() === '+' ? ' + ' : ' - ');
+              } else {
+                pieces.push(atomToTex(segs[idx]));
+              }
+            }
+            const tex = pieces.join('');
+            return (hadParens && !stripParens) ? `\\left(${tex}\\right)` : tex;
           };
 
           let out = '';
@@ -1458,13 +2650,13 @@
               const num = firstTerm.slice(0, sl);
               const rest = firstTerm.slice(sl);
               if (HAS_BN_RE.test(num)) {
-                const [lp, cleanNum] = trimLeadingBnStop(num);
+                const [lp, cleanNum] = trimLeadingOperand(num);
                 if (!cleanNum.trim()) continue;
                 leadPrefix = lp;
                 parts[0] = cleanNum + rest;
               }
             } else if (HAS_BN_RE.test(firstTerm)) {
-              const [lp, cleanFirst] = trimLeadingBnStop(firstTerm);
+              const [lp, cleanFirst] = trimLeadingOperand(firstTerm);
               if (!cleanFirst.trim()) continue;
               leadPrefix = lp;
               parts[0] = cleanFirst;
@@ -1481,13 +2673,13 @@
               const num = coreLast.slice(0, sl + 1);
               const den = coreLast.slice(sl + 1);
               if (HAS_BN_RE.test(den)) {
-                const [cleanDen, ts] = trimTrailingBnStop(den);
+                const [cleanDen, ts] = trimTrailingOperand(den);
                 if (!cleanDen.trim()) continue;
                 trailSuffix = ts;
                 parts[lastIdx] = num + cleanDen + mulTail;
               }
             } else if (HAS_BN_RE.test(lastTerm)) {
-              const [cleanLast, ts] = trimTrailingBnStop(lastTerm);
+              const [cleanLast, ts] = trimTrailingOperand(lastTerm);
               if (!cleanLast.trim()) continue;
               trailSuffix = ts;
               parts[lastIdx] = cleanLast;
@@ -1511,15 +2703,14 @@
                 if (/^\d+(?:\.\d+)?[ \t]+[A-Za-zΩμ]+$/.test(numS) && /^[A-Za-z0-9^²³]+$/.test(denS)) {
                   valid = false; break;
                 }
-                if (HAS_BN_RE.test(numS) && !isValidBnPhrase(numS)) { valid = false; break; }
-                if (HAS_BN_RE.test(denS) && !isValidBnPhrase(denS)) { valid = false; break; }
+                if (!isValidOperand(numS) || !isValidOperand(denS)) { valid = false; break; }
                 slashCount++;
                 if (pIdx === 0 && termCount === 2 && HAS_BN_RE.test(numS) && !HAS_BN_RE.test(denS)) {
-                  const denTex = operandToTex(denS);
+                  const denTex = operandToTex(denS, true);
                   if (SINGLE_SYM_TEX_RE.test(denTex)) lhsSingleSymOrGuard = true;
                 }
               } else {
-                if (HAS_BN_RE.test(term) && !isValidBnPhrase(term)) { valid = false; break; }
+                if (!isValidOperand(term)) { valid = false; break; }
               }
             }
 
@@ -1538,17 +2729,16 @@
                 const sl = coreTerm.indexOf('/');
                 const numS = coreTerm.slice(0, sl).trim();
                 const denS = coreTerm.slice(sl + 1).trim();
-                let fracTex = `\\dfrac{${operandToTex(numS)}}{${operandToTex(denS)}}`;
+                let fracTex = `\\dfrac{${operandToTex(numS, true)}}{${operandToTex(denS, true)}}`;
                 if (mulM) {
                   const opSym = mulM[1] === '×' ? '\\times' : '\\cdot';
-                  fracTex += ` ${opSym} ${operandToTex(mulM[2])}`;
+                  fracTex += ` ${opSym} ${atomToTex(mulM[2])}`;
                 }
                 latexPieces.push(fracTex);
               } else {
-                latexPieces.push(operandToTex(part));
+                latexPieces.push(operandToTex(part, false));
               }
             }
-
             const eqTex = latexPieces.join(' ');
             const effStart = start + leadPrefix.length;
             const effEnd = end - trailSuffix.length;
@@ -1582,14 +2772,39 @@
 
         let text = String(rawText || '').replace(/\r\n/g, '\n');
 
-        // 1. Extract Fenced Code Blocks (``` or ~~~, including list-indented blocks)
-        text = text.replace(/^([ \t]*)([`~]{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\2[ \t]*$/gm, (_, indent, fence, lang, code) => {
+        // 1. Extract Fenced Code & Diagram Blocks (``` or ~~~, including list-indented blocks)
+        const DIAGRAM_LANG_MAP = {
+          mermaid: 'mermaid', mmd: 'mermaid',
+          svg: 'svg',
+          plot: 'plot', graph: 'plot', function: 'plot', xyplot: 'plot',
+          diagram: 'ascii', ascii: 'ascii', box: 'ascii', tree: 'ascii'
+        };
+        text = text.replace(/^([ \t]*)([`~]{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\2[ \t]*$/gm, (_, indent, fence, infoStr, code) => {
           let cleaned = code.replace(/\n$/, '');
           if (indent) {
             const indRe = new RegExp('^' + indent.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gm');
             cleaned = cleaned.replace(indRe, '');
           }
+          const { lang, caption } = parseFenceInfo(infoStr);
+          const diagType = DIAGRAM_LANG_MAP[lang];
+          if (diagType) {
+            return `\n\n${indent}${hold(renderDiagramCard(diagType, cleaned, caption, sectionMeta, revisionCollector))}\n\n`;
+          }
           return `\n\n${indent}${hold(renderCodeBlock(cleaned, lang))}\n\n`;
+        });
+
+        // 1b. Extract Raw Inline <svg ...>...</svg> Diagrams before Markdown/Smart Math processing
+        text = text.replace(/<svg\b[\s\S]*?<\/svg>/gi, (svgBlock, offset, fullStr) => {
+          const lineStart = fullStr.lastIndexOf('\n', offset - 1) + 1;
+          const linePrefix = fullStr.slice(lineStart, offset);
+          const bqLineM = linePrefix.match(/^([ \t]*(?:>[ \t]*)+)/);
+          const cleanedSvg = bqLineM ? svgBlock.replace(/^[ \t]*(?:>[ \t]*)+/gm, '') : svgBlock;
+          const tok = hold(renderDiagramCard('svg', cleanedSvg, '', sectionMeta, revisionCollector));
+          if (bqLineM) {
+            const bqPre = bqLineM[1];
+            return linePrefix === bqPre ? `\n${bqPre}${tok}\n${bqPre}` : `\n${bqPre}\n${bqPre}${tok}\n${bqPre}`;
+          }
+          return `\n\n${tok}\n\n`;
         });
 
         // 2. Extract Inline Code
@@ -1956,7 +3171,10 @@
                 el.classList.contains('no-math') ||
                 el.classList.contains('slide-badge') ||
                 el.classList.contains('callout-label') ||
-                el.classList.contains('code-card')
+                el.classList.contains('code-card') ||
+                el.classList.contains('diagram-card') ||
+                el.classList.contains('diagram-stage') ||
+                el.classList.contains('diagram-source')
               )) {
                 return NodeFilter.FILTER_REJECT;
               }
@@ -3683,7 +4901,7 @@
           current.rawLines.push(line);
         }
 
-        const revisionCollector = { formulas: [], callouts: [] };
+        const revisionCollector = { formulas: [], callouts: [], diagrams: [] };
         sections.forEach((sec) => {
           sec.html = parseSectionContent(sec.rawLines.join('\n'), sec, revisionCollector);
         });
@@ -3703,7 +4921,8 @@
           wordCount,
           readingMinutes: Math.max(1, Math.ceil(wordCount / 180)),
           formulas: uniqueFormulas,
-          callouts: revisionCollector.callouts
+          callouts: revisionCollector.callouts,
+          diagrams: revisionCollector.diagrams
         };
       }
 
@@ -3776,6 +4995,7 @@
           <span>~${state.parsedDoc.readingMinutes} min read</span>
           <span>•</span>
           <span>${state.parsedDoc.formulas.length} Formulas</span>
+          ${state.parsedDoc.diagrams && state.parsedDoc.diagrams.length ? `<span>•</span><span>${state.parsedDoc.diagrams.length} Diagrams</span>` : ''}
         `;
 
         renderBookBody();
@@ -3844,6 +5064,7 @@
           });
         });
 
+        hydrateDiagrams(container, false);
         applySearchHighlights(container);
 
         if (state.viewMode === 'focus') {
@@ -3875,7 +5096,7 @@
             if (!node.nodeValue || !re.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
             re.lastIndex = 0;
             const p = node.parentElement;
-            if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.closest('.katex'))) {
+            if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.closest('.katex, .diagram-card, svg'))) {
               return NodeFilter.FILTER_REJECT;
             }
             return NodeFilter.FILTER_ACCEPT;
@@ -4037,7 +5258,7 @@
       function renderRevisionDrawer() {
         if (!state.parsedDoc) return;
         const container = document.getElementById('revisionContent');
-        const { formulas, callouts, sections } = state.parsedDoc;
+        const { formulas, callouts, diagrams = [], sections } = state.parsedDoc;
         const bmkSections = sections.filter(s => isBookmarked(state.activeDocId, s.id));
 
         let html = '';
@@ -4069,6 +5290,19 @@
         }
         html += `</div>`;
 
+        if (diagrams.length > 0) {
+          html += `<div>
+            <h3 class="text-xs font-bold uppercase tracking-wider mb-2.5" style="color: var(--callout-important-border);">❖ Diagrams &amp; Figures (${diagrams.length})</h3>
+            <div class="space-y-1.5">` + diagrams.map(d => `
+              <button type="button" data-jump-sec="${d.secId}" data-jump-diag="${d.id}" class="w-full text-left px-3 py-2 rounded-xl border text-xs transition-opacity hover:opacity-85"
+                      style="background-color: var(--bg-subtle); border-color: var(--border-color); color: var(--text-primary);">
+                <span class="font-bold mr-1.5" style="color: var(--accent-primary);">${escapeHtml(d.secBadge)}</span>
+                <span class="opacity-70 mr-1">[${escapeHtml(d.type)}]</span>
+                <span>${escapeHtml(d.title)}</span>
+              </button>
+            `).join('') + `</div></div>`;
+        }
+
         html += `<div>
           <h3 class="text-xs font-bold uppercase tracking-wider mb-2.5" style="color: var(--accent-primary);">∑ Formulas &amp; Equations (${formulas.length})</h3>`;
         if (formulas.length === 0) {
@@ -4086,16 +5320,19 @@
         container.querySelectorAll('[data-jump-sec]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const secId = btn.getAttribute('data-jump-sec');
+            const diagId = btn.getAttribute('data-jump-diag');
             document.getElementById('revisionDrawer').classList.add('hidden');
             const secIdx = state.parsedDoc.sections.findIndex(s => s.id === secId);
             if (state.viewMode === 'focus' && secIdx >= 0) {
               state.focusIndex = secIdx;
               renderBookBody();
               renderTOC();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              const targetEl = diagId ? document.getElementById(diagId) : null;
+              if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              else window.scrollTo({ top: 0, behavior: 'smooth' });
             } else {
-              const el = document.getElementById(secId);
-              if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              const el = (diagId && document.getElementById(diagId)) || document.getElementById(secId);
+              if (el) el.scrollIntoView({ behavior: 'smooth', block: diagId ? 'center' : 'start' });
             }
           });
         });
@@ -4343,11 +5580,64 @@
           }
         });
         document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            const lb = document.getElementById('diagramLightbox');
+            if (lb && !lb.classList.contains('hidden')) { closeDiagramLightbox(); return; }
+          }
           if (state.viewMode !== 'focus' || !state.parsedDoc) return;
           if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
           if (e.key === 'ArrowRight') document.getElementById('nextSlideBtn').click();
           if (e.key === 'ArrowLeft') document.getElementById('prevSlideBtn').click();
         });
+
+        // Diagram Lightbox Controls (Zoom / Pan / Paper BG / Download)
+        const lbStage = document.getElementById('diagramLightboxStage');
+        document.getElementById('lbCloseBtn').addEventListener('click', closeDiagramLightbox);
+        document.getElementById('lbZoomInBtn').addEventListener('click', () => {
+          lightboxState.scale = Math.min(5, +(lightboxState.scale * 1.25).toFixed(2));
+          applyLightboxTransform();
+        });
+        document.getElementById('lbZoomOutBtn').addEventListener('click', () => {
+          lightboxState.scale = Math.max(0.25, +(lightboxState.scale / 1.25).toFixed(2));
+          applyLightboxTransform();
+        });
+        document.getElementById('lbResetBtn').addEventListener('click', () => {
+          lightboxState.scale = 1; lightboxState.tx = 0; lightboxState.ty = 0;
+          applyLightboxTransform();
+        });
+        document.getElementById('lbPaperBgBtn').addEventListener('click', (e) => {
+          const active = lbStage.classList.toggle('paper-canvas');
+          e.currentTarget.classList.toggle('active', active);
+        });
+        document.getElementById('lbDownloadBtn').addEventListener('click', () => {
+          const svg = document.querySelector('#diagramLightboxInner svg');
+          serializeAndDownloadSvg(svg, lightboxState.title);
+        });
+        lbStage.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+          lightboxState.scale = Math.min(5, Math.max(0.25, +(lightboxState.scale * factor).toFixed(2)));
+          applyLightboxTransform();
+        }, { passive: false });
+        lbStage.addEventListener('pointerdown', (e) => {
+          lightboxState.dragging = true;
+          lightboxState.sx = e.clientX - lightboxState.tx;
+          lightboxState.sy = e.clientY - lightboxState.ty;
+          lbStage.classList.add('dragging');
+          if (lbStage.setPointerCapture) lbStage.setPointerCapture(e.pointerId);
+        });
+        lbStage.addEventListener('pointermove', (e) => {
+          if (!lightboxState.dragging) return;
+          lightboxState.tx = e.clientX - lightboxState.sx;
+          lightboxState.ty = e.clientY - lightboxState.sy;
+          applyLightboxTransform();
+        });
+        const stopDrag = () => {
+          lightboxState.dragging = false;
+          lbStage.classList.remove('dragging');
+        };
+        lbStage.addEventListener('pointerup', stopDrag);
+        lbStage.addEventListener('pointercancel', stopDrag);
 
         // Revision Drawer
         const revDrawer = document.getElementById('revisionDrawer');
@@ -4367,6 +5657,7 @@
 
         document.querySelectorAll('[data-set-theme]').forEach((b) => b.addEventListener('click', () => {
           state.settings.theme = b.getAttribute('data-set-theme'); applySettings(); saveSettings();
+          hydrateDiagrams(document.getElementById('bookBody'), true);
         }));
         document.querySelectorAll('[data-set-font]').forEach((b) => b.addEventListener('click', () => {
           state.settings.font = b.getAttribute('data-set-font'); applySettings(); saveSettings();
