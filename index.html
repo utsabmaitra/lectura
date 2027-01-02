@@ -1241,16 +1241,15 @@
           .replace(/(\d|\s)?Å/g, (_, pre) => holdTexBlock(!pre ? '\\text{Å}' : (pre === ' ' ? '\\,\\text{Å}' : `${pre}\\,\\text{Å}`)))
           .replace(/([\u0980-\u09FF]+(?:[ \t]+[\u0980-\u09FF]+)*)/g, (_, bn) => holdTexBlock(`\\text{${bn}}`));
 
-        // Convert inline slash fractions inside LaTeX (e.g. \sqrt{1 - v^2/c^2}, f = c/\lambda) into stacked \frac{...}{...}
-        // while keeping physical slash units (e.g. 9.8 m/s^2, 3 \times 10^8 m/s) upright and intact.
+        // Convert inline slash fractions inside LaTeX (e.g. \sqrt{1 - v^2/c^2}, f = c/\lambda, \text{কাজ}/\text{সময়})
+        // into stacked \frac{...}{...}, while keeping physical slash units (e.g. J/cal, \text{J}/\text{cal}, 9.8 m/s^2, 3 \times 10^8 m/s) inline & upright.
         if (out.indexOf('/') !== -1) {
           out = out.replace(NUM_SLASH_UNIT_RE, (_, pre, num, unit) => pre + num + holdTexBlock(`\\,${formatUnitLatex(unit)}`));
-          out = out.replace(/(\^\{?[+-]?\d+\}?)[ \t]+(m\/s(?:\^[+-]?[1-4]|[²³])?|km\/h(?:r)?|cm\/s(?:\^[+-]?[1-4]|[²³])?|kg\/m(?:\^3|³)|g\/cm(?:\^3|³)|J\/kg|J\/mol|kJ\/mol|C\/s|N\/C|V\/m|W\/m(?:\^2|²))(?![A-Za-z0-9\/])/g,
-            (_, exp, unit) => exp + holdTexBlock(`\\,${formatUnitLatex(unit)}`)
-          );
+          out = protectLatexSlashUnits(out, holders, holdTexBlock);
           if (out.indexOf('/') !== -1) {
             out = convertFractionsToLatex(out);
           }
+          out = out.replace(/\uE009/g, '/');
         }
 
         return out.replace(/\uE004TX(\d+)\uE005/g, (_, idx) => holders[Number(idx)] || '');
@@ -2699,8 +2698,9 @@
                 const numS = coreTerm.slice(0, sl).trim();
                 const denS = coreTerm.slice(sl + 1).trim();
                 if (!numS || !denS) { valid = false; break; }
-                // Reject physical slash units like "5 m/s"
-                if (/^\d+(?:\.\d+)?[ \t]+[A-Za-zΩμ]+$/.test(numS) && /^[A-Za-z0-9^²³]+$/.test(denS)) {
+                // Reject physical slash units like "5 m/s", "J/cal", "4.2 J/cal", "J/(kg·K)"
+                if ((/^\d+(?:\.\d+)?[ \t]+[A-Za-zΩμ]+$/.test(numS) && /^[A-Za-z0-9^²³⁴·⋅()°]+$/.test(denS)) ||
+                    isPlainSlashUnitPair(numS, denS)) {
                   valid = false; break;
                 }
                 if (!isValidOperand(numS) || !isValidOperand(denS)) { valid = false; break; }
@@ -3254,9 +3254,9 @@
       const UNIT_NUM_ATOMS = [
         'km', 'cm', 'mm', 'μm', 'nm', 'pm', 'dm', 'm', 'Å',
         'cc', 'mL', 'dL', 'L',
-        'hr', 'min', 'ms', 'μs', 'ns', 'ps', 's', 'h', 'day',
-        'kg', 'mg', 'μg', 'g', 'mol', 'mmol', 'kmol',
-        'kN', 'mN', 'N', 'kJ', 'MJ', 'mJ', 'J', 'kW', 'MW', 'mW', 'W',
+        'hr', 'min', 'sec', 'ms', 'μs', 'ns', 'ps', 's', 'h', 'day',
+        'kg', 'mg', 'μg', 'gm', 'g', 'mol', 'mmol', 'kmol',
+        'kN', 'mN', 'N', 'dyn', 'kJ', 'MJ', 'mJ', 'J', 'erg', 'kW', 'MW', 'mW', 'W',
         'kWh', 'Wh', 'eV', 'keV', 'MeV', 'GeV', 'cal', 'kcal',
         'kPa', 'MPa', 'Pa', 'atm', 'bar', 'mmHg', 'torr',
         'kA', 'mA', 'μA', 'nA', 'A',
@@ -3270,41 +3270,66 @@
       ].sort((a, b) => b.length - a.length);
 
       const UNIT_DEN_ATOMS = [
-        'ms', 'μs', 'min', 'hr', 'day', 's', 'h',
-        'km', 'cm', 'mm', 'dm', 'm', 'mL', 'cc', 'L',
-        'kg', 'mg', 'g', 'kmol', 'mol',
-        'C', 'c', '°C', 'K', 'A', 'V', 'N', 'J', 'W', 'Ω'
+        'ms', 'μs', 'ns', 'min', 'sec', 'hr', 'day', 's', 'h',
+        'km', 'cm', 'mm', 'μm', 'nm', 'dm', 'm', 'mL', 'dL', 'cc', 'L',
+        'kg', 'mg', 'μg', 'gm', 'g', 'kmol', 'mmol', 'mol',
+        'cal', 'kcal', 'erg', 'dyn', 'eV', 'keV', 'MeV', 'GeV',
+        'kJ', 'MJ', 'mJ', 'J', 'kW', 'MW', 'mW', 'W',
+        'kN', 'mN', 'N', 'kPa', 'MPa', 'Pa', 'atm',
+        'kA', 'mA', 'μA', 'A', 'kV', 'mV', 'V',
+        'mC', 'μC', 'C', 'c', 'kΩ', 'MΩ', 'Ω',
+        'F', 'H', 'T', 'Wb', 'rad', 'deg', 'Hz', '°C', '°F', 'K'
       ].sort((a, b) => b.length - a.length);
 
       const escRe = u => u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const UNIT_POW = '(?:\\^[+-]?[1-4]|[²³]|⁻¹)?';
+      const UNIT_POW = '(?:\\^[+-]?[1-4]|[²³⁴]|⁻[¹²³⁴])?';
       const UNIT_NUM_ATOM_SRC = `(?:${UNIT_NUM_ATOMS.map(escRe).join('|')})${UNIT_POW}`;
       const UNIT_DEN_ATOM_SRC = `(?:${UNIT_DEN_ATOMS.map(escRe).join('|')})${UNIT_POW}`;
       const UNIT_NUM_SIDE_SRC = `${UNIT_NUM_ATOM_SRC}(?:[·⋅]${UNIT_NUM_ATOM_SRC})*`;
-      const UNIT_DEN_SIDE_SRC = `(?:${UNIT_DEN_ATOM_SRC}(?:[·⋅]${UNIT_DEN_ATOM_SRC})*|\\(${UNIT_DEN_ATOM_SRC}[·⋅]${UNIT_DEN_ATOM_SRC}\\))`;
+      const UNIT_DEN_SIDE_SRC = `(?:${UNIT_DEN_ATOM_SRC}(?:[·⋅]${UNIT_DEN_ATOM_SRC})*|\\(${UNIT_DEN_ATOM_SRC}(?:[·⋅]${UNIT_DEN_ATOM_SRC})+\\))`;
+      const UNIT_NUM_SIDE_RE = new RegExp(`^${UNIT_NUM_SIDE_SRC}$`);
+      const UNIT_DEN_SIDE_RE = new RegExp(`^${UNIT_DEN_SIDE_SRC}$`);
+      const MULTI_LETTER_UNIT_ATOMS = Array.from(new Set([...UNIT_NUM_ATOMS, ...UNIT_DEN_ATOMS]))
+        .filter(u => u.length >= 2 || u === 'Ω' || u === 'Å')
+        .sort((a, b) => b.length - a.length);
+      const HAS_MULTI_UNIT_RE = new RegExp(
+        `(?:^|[·⋅(])(?:${MULTI_LETTER_UNIT_ATOMS.map(escRe).join('|')})${UNIT_POW}(?:$|[·⋅)])`
+      );
 
-      // Any number + space + compositional SI slash unit (e.g. 2 c/s, 9.8 m/s^2, 4200 J/(kg·K), 5 kg·m/s, 200 μC/cm^2)
+      // Any number + space + compositional SI slash unit (e.g. 2 c/s, 4.2 J/cal, 9.8 m/s^2, 4200 J/(kg·K), 5 kg·m/s, 200 μC/cm^2)
       const NUM_SLASH_UNIT_RE = new RegExp(
         `(^|[^A-Za-z0-9\\uE000\\uE001/])(\\d+(?:\\.\\d+)?)\\s+(${UNIT_NUM_SIDE_SRC}/${UNIT_DEN_SIDE_SRC})(?![A-Za-z0-9/])`,
         'g'
       );
 
-      // Unambiguous standalone slash units (even without a leading number, e.g. "একক হলো c/s বা C/s")
+      // Unambiguous standalone slash units (even without a leading number, e.g. "একক J/cal", "একক হলো c/s বা C/s")
       const SOLO_SLASH_UNIT_LIST = [
         'kg/m^3', 'kg/m³', 'g/cm^3', 'g/cm³', 'g/cc', 'mol/dm^3', 'mol/dm³', 'mol/m^3', 'mol/m³', 'mol/L',
-        'g/mol', 'kg/mol', 'kJ/mol', 'J/mol', 'J/kg', 'cal/g', 'kcal/kg', 'g/L', 'mg/L', 'mg/mL',
+        'mol/kg', 'mol/s', 'g/mol', 'kg/mol', 'L/mol', 'dm^3/mol', 'dm³/mol', 'cm^3/mol', 'cm³/mol',
+        'kJ/mol', 'J/mol', 'cal/mol', 'kcal/mol', 'J/kg', 'kJ/kg', 'MJ/kg', 'J/g', 'kJ/g',
+        'J/cal', 'J/kcal', 'kJ/cal', 'kJ/kcal', 'erg/cal', 'erg/s', 'erg/g', 'erg/K', 'erg/cm', 'erg/cm^2', 'erg/cm²', 'erg/cm^3', 'erg/cm³',
+        'cal/g', 'cal/kg', 'cal/s', 'cal/K', 'cal/°C', 'kcal/kg', 'kcal/g', 'kcal/s', 'kcal/K',
+        'J/(kg·K)', 'J/(kg·°C)', 'J/(g·K)', 'J/(g·°C)', 'J/(mol·K)', 'kJ/(kg·K)', 'kJ/(mol·K)',
+        'J/kg·K', 'J/mol·K', 'J/(m^2·s)', 'J/(m²·s)',
+        'cal/(g·°C)', 'cal/(g·K)', 'cal/g·°C', 'cal/g·K', 'kcal/(kg·K)', 'kcal/(kg·°C)',
+        'g/L', 'mg/L', 'mg/mL', 'g/mL', 'kg/L', 'kg/s', 'g/s',
+        'kg·m/s', 'kg·m/s^2', 'kg·m/s²', 'N·m/s',
         'm/s^2', 'm/s²', 'cm/s^2', 'cm/s²', 'rad/s^2', 'rad/s²',
-        'km/hr', 'km/h', 'km/s', 'cm/s', 'mm/s', 'm/s', 'rad/s', 'rev/s', 'deg/s', 'Hz/s',
-        'm^3/s', 'm³/s', 'cm^3/s', 'cm³/s', 'mL/s', 'L/min', 'L/s',
-        'mC/s', 'μC/s', 'C/s', 'c/s',
-        'J/s', 'J/C', 'J/K', 'J/(kg·K)', 'W/m·K',
-        'W/m^2', 'W/m²', 'Wb/m^2', 'Wb/m²', 'Wb/s',
-        'N/m^2', 'N/m²', 'N/kg', 'N/m', 'N/C',
-        'kV/m', 'mV/m', 'V/cm', 'V/m', 'V/s',
+        'km/hr', 'km/h', 'km/s', 'cm/s', 'mm/s', 'm/s', 'rad/s', 'rev/s', 'rev/min', 'deg/s', 'Hz/s',
+        'm^3/s', 'm³/s', 'cm^3/s', 'cm³/s', 'm^2/s', 'm²/s', 'mL/s', 'L/min', 'L/s',
+        'mC/s', 'μC/s', 'C/s', 'c/s', 'C/kg', 'C/mol', 'C/V',
+        'J/s', 'J/C', 'J/K', 'J/m^3', 'J/m³',
+        'W/(m·K)', 'W/m·K', 'W/(m^2·K^4)', 'W/m^2·K^4', 'W/(m²·K⁴)', 'W/m^2', 'W/m²', 'W/A',
+        'Wb/m^2', 'Wb/m²', 'Wb/s', 'T/s',
+        'N/m^2', 'N/m²', 'N/kg', 'N/m', 'N/C', 'N/(A·m)', 'N/A·m', 'dyn/cm', 'dyn/cm^2', 'dyn/cm²',
+        'kV/m', 'mV/m', 'V/cm', 'V/m', 'V/s', 'V/A',
         'A/m^2', 'A/m²', 'A/m', 'A/s',
         'C/m^2', 'C/m²', 'C/m^3', 'C/m³', 'C/m',
-        'kΩ/m', 'Ω/cm', 'Ω/m'
+        'kΩ/m', 'Ω/cm', 'Ω/m', 'F/m', 'H/m', 'Pa/s', 'Pa/m', 'K/m', 'K/s', '°C/m', '°C/s',
+        'eV/c', 'eV/c^2', 'eV/c²', 'MeV/c', 'MeV/c^2', 'MeV/c²', 'GeV/c^2', 'GeV/c²'
       ];
+
+      const SOLO_SLASH_UNIT_SET = new Set(SOLO_SLASH_UNIT_LIST);
 
       const SOLO_SLASH_UNIT_ALT = SOLO_SLASH_UNIT_LIST
         .slice()
@@ -3321,7 +3346,7 @@
         'kWh', 'Wh', 'MeV', 'GeV', 'keV', 'eV',
         'GHz', 'MHz', 'kHz', 'Hz',
         'MPa', 'kPa', 'Pa', 'atm', 'bar', 'mmHg', 'torr',
-        'kcal', 'cal', 'kmol', 'mmol', 'mol',
+        'kcal', 'cal', 'erg', 'dyn', 'kmol', 'mmol', 'mol',
         'kA', 'mA', 'μA', 'nA', 'A',
         'kV', 'mV', 'μV', 'V',
         'mC', 'μC', 'nC', 'pC', 'C',
@@ -3358,9 +3383,18 @@
       function formatUnitLatex(unitStr) {
         const normalized = String(unitStr || '')
           .trim()
+          .replace(/\\cdot/g, '·')
+          .replace(/\\mu\b/g, 'μ')
+          .replace(/\\Omega\b/g, 'Ω')
+          .replace(/(?:\{\})?\^\{\\circ\}|\^\\circ\b/g, '°')
+          .replace(/\^\{([+-]?\d+)\}/g, '^$1')
           .replace(/²/g, '^2')
           .replace(/³/g, '^3')
-          .replace(/⁻¹/g, '^-1');
+          .replace(/⁴/g, '^4')
+          .replace(/⁻¹/g, '^-1')
+          .replace(/⁻²/g, '^-2')
+          .replace(/⁻³/g, '^-3')
+          .replace(/⁻⁴/g, '^-4');
         const parts = normalized.split(/(\^[+-]?\d+)/g);
         return parts.map((p) => {
           if (!p) return '';
@@ -3374,6 +3408,108 @@
             return `\\text{${seg}}`;
           }).join('');
         }).join('');
+      }
+
+      function normalizeLatexUnitSide(raw, holders) {
+        let s = String(raw || '').replace(/\uE004TX(\d+)\uE005/g, (_, idx) => holders[Number(idx)] || '');
+        const hadTextCmd = /\\(?:text|textrm|mathrm|textbf)\{/.test(s);
+        s = s.replace(/\\(?:text|textrm|mathrm|textbf)\{([^{}]*)\}/g, '$1')
+          .replace(/\\cdot|\\times|\\,|\\;/g, '·')
+          .replace(/\\ /g, ' ')
+          .replace(/\\mu\b/g, 'μ')
+          .replace(/\\Omega\b/g, 'Ω')
+          .replace(/(?:\{\})?\^\{\\circ\}|\^\\circ\b/g, '°')
+          .replace(/\^\{([+-]?[1-4])\}/g, '^$1')
+          .replace(/²/g, '^2')
+          .replace(/³/g, '^3')
+          .replace(/⁴/g, '^4')
+          .replace(/⁻¹/g, '^-1')
+          .replace(/⁻²/g, '^-2')
+          .replace(/⁻³/g, '^-3')
+          .replace(/⁻⁴/g, '^-4')
+          .replace(/\s*·\s*/g, '·')
+          .replace(/\(\s+/g, '(')
+          .replace(/\s+\)/g, ')')
+          .trim();
+        let leadNum = '';
+        const mNum = s.match(/^(\d+(?:\.\d+)?)\s*(.+)$/);
+        if (mNum) {
+          leadNum = mNum[1];
+          s = mNum[2].trim();
+        }
+        s = s.replace(/^·+|·+$/g, '').replace(/([A-Za-z0-9Ω])\s+(°[CF]|[A-Za-zΩμ])/g, '$1·$2');
+        return { norm: s, hadTextCmd, leadNum };
+      }
+
+      function isPlainSlashUnitPair(numStr, denStr) {
+        const l = normalizeLatexUnitSide(numStr, []);
+        const r = normalizeLatexUnitSide(denStr, []);
+        if (!l.norm || !r.norm || r.leadNum) return false;
+        if (!UNIT_NUM_SIDE_RE.test(l.norm) || !UNIT_DEN_SIDE_RE.test(r.norm)) return false;
+        const combined = `${l.norm}/${r.norm}`;
+        return Boolean(
+          l.leadNum ||
+          SOLO_SLASH_UNIT_SET.has(combined) ||
+          l.norm.includes('·') ||
+          r.norm.includes('·') ||
+          HAS_MULTI_UNIT_RE.test(l.norm) ||
+          HAS_MULTI_UNIT_RE.test(r.norm)
+        );
+      }
+
+      function protectLatexSlashUnits(outStr, holders, holdTexBlock) {
+        let s = outStr;
+        const delimSlashRe = /\\(?:left|right|middle|not|[bB]igg?[lr]?)[ \t]*$/;
+        for (let iter = 0; iter < 32; iter++) {
+          let changed = false;
+          for (let idx = 0; idx < s.length; idx++) {
+            if (s[idx] !== '/') continue;
+            if ((idx > 0 && (s[idx - 1] === '\\' || s[idx - 1] === '/')) ||
+                s[idx + 1] === '/' ||
+                delimSlashRe.test(s.slice(Math.max(0, idx - 12), idx))) {
+              continue;
+            }
+            const [ns, ne] = scanFractionLeft(s, idx);
+            const [ds, de] = scanFractionRight(s, idx);
+            if (ns === -1 || ds === -1) continue;
+
+            const leftRaw = s.slice(ns, ne);
+            const rightRaw = s.slice(ds, de);
+            const preCtx = s.slice(0, ns);
+            const l = normalizeLatexUnitSide(leftRaw, holders);
+            const r = normalizeLatexUnitSide(rightRaw, holders);
+            if (!l.norm || !r.norm || r.leadNum) continue;
+            if (!UNIT_NUM_SIDE_RE.test(l.norm) || !UNIT_DEN_SIDE_RE.test(r.norm)) continue;
+
+            const combined = `${l.norm}/${r.norm}`;
+            const precededByNum = Boolean(l.leadNum) ||
+              /(?:\d|\^\{?[+-]?\d+\}?)[ \t]*(?:\\[,;: ]|\\quad|\\qquad)?[ \t]*$/.test(preCtx);
+            const isUnit = precededByNum ||
+              SOLO_SLASH_UNIT_SET.has(combined) ||
+              l.norm.includes('·') ||
+              r.norm.includes('·') ||
+              HAS_MULTI_UNIT_RE.test(l.norm) ||
+              HAS_MULTI_UNIT_RE.test(r.norm);
+            if (!isUnit) continue;
+
+            if (l.hadTextCmd || r.hadTextCmd) {
+              // Already explicitly styled upright (\text{J}/\text{cal}, \mathrm{m}/\mathrm{s}^2): protect slash in place
+              s = s.slice(0, idx) + '\uE009' + s.slice(idx + 1);
+            } else {
+              // Bare unit inside LaTeX ($J/cal$, $3 \times 10^8 m/s$): format upright and hold atomically
+              let cleanDe = de;
+              const trailOp = rightRaw.match(/[ \t]*\\(?:cdot|times)[ \t]*$/);
+              if (trailOp) cleanDe -= trailOp[0].length;
+              const prefix = l.leadNum ? `${l.leadNum}\\,` : '';
+              const rep = holdTexBlock(`${prefix}${formatUnitLatex(combined)}`);
+              s = s.slice(0, ns) + rep + s.slice(cleanDe);
+            }
+            changed = true;
+            break;
+          }
+          if (!changed) break;
+        }
+        return s;
       }
 
       const TEXT_SUBSCRIPT_WORDS = new Set([
@@ -3989,8 +4125,9 @@
         );
         s = s.replace(/(^|[^A-Za-z0-9_\\])([+-]?\d+(?:\.\d+)?)[eE]([+-]?\d+)(?![A-Za-z0-9_])/g, '$1$2 \\times 10^{$3}');
 
-        // 3b. Numbers with slash units (2 c/s, 9.8 m/s^2) or SI units (2 sec, 1C, 70V, 1Ω, 1 kWh)
+        // 3b. Numbers with slash units (2 c/s, 4.2 J/cal, 9.8 m/s^2), standalone slash units (J/cal, m/s^2), or SI units
         s = s.replace(NUM_SLASH_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
+        s = s.replace(SOLO_SLASH_UNIT_RE, (_, pre, unit) => pre + holdText(formatUnitLatex(unit)));
         s = s.replace(NUM_SIMPLE_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
         s = s.replace(NUM_ATTACHED_UNIT_RE, (_, pre, num, unit) => pre + num + holdText(`\\,${formatUnitLatex(unit)}`));
 
